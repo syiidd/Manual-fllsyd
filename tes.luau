@@ -9,11 +9,13 @@ local flySpeed = 60
 local walkSpeedEnabled = false
 local walkSpeed = 32
 local defaultWalkSpeed = 16
+local noclipEnabled = false
 
 local bodyVelocity
 local bodyGyro
 local flyConnection
 local speedConnection
+local noclipConnection
 
 -- Hapus GUI lama jika skrip dijalankan ulang
 local existingGui = player:WaitForChild("PlayerGui"):FindFirstChild("FlyGui")
@@ -26,10 +28,10 @@ gui.Name = "FlyGui"
 gui.ResetOnSpawn = false
 gui.Parent = player:WaitForChild("PlayerGui")
 
--- Frame Kotak Utama
+-- Frame Kotak Utama (tinggi ditambah untuk menu Noclip)
 local mainFrame = Instance.new("Frame")
-mainFrame.Size = UDim2.new(0, 210, 0, 255)
-mainFrame.Position = UDim2.new(0, 20, 0.5, -127)
+mainFrame.Size = UDim2.new(0, 210, 0, 310)
+mainFrame.Position = UDim2.new(0, 20, 0.5, -155)
 mainFrame.BackgroundColor3 = Color3.fromRGB(24, 24, 28)
 mainFrame.BorderSizePixel = 0
 mainFrame.Active = true
@@ -173,13 +175,13 @@ flyPlusBtn.BorderSizePixel = 0
 flyPlusBtn.Parent = content
 addCorner(flyPlusBtn, 6)
 
--- Garis Pemisah
-local divider = Instance.new("Frame")
-divider.Size = UDim2.new(1, 0, 0, 1)
-divider.Position = UDim2.new(0, 0, 0, 112)
-divider.BackgroundColor3 = Color3.fromRGB(50, 50, 60)
-divider.BorderSizePixel = 0
-divider.Parent = content
+-- Garis Pemisah 1
+local divider1 = Instance.new("Frame")
+divider1.Size = UDim2.new(1, 0, 0, 1)
+divider1.Position = UDim2.new(0, 0, 0, 112)
+divider1.BackgroundColor3 = Color3.fromRGB(50, 50, 60)
+divider1.BorderSizePixel = 0
+divider1.Parent = content
 
 -- === BAGIAN 2: WALKSPEED (SPEED JALAN) ===
 local speedToggleBtn = Instance.new("TextButton")
@@ -243,6 +245,27 @@ walkPlusBtn.BorderSizePixel = 0
 walkPlusBtn.Parent = content
 addCorner(walkPlusBtn, 6)
 
+-- Garis Pemisah 2
+local divider2 = Instance.new("Frame")
+divider2.Size = UDim2.new(1, 0, 0, 1)
+divider2.Position = UDim2.new(0, 0, 0, 218)
+divider2.BackgroundColor3 = Color3.fromRGB(50, 50, 60)
+divider2.BorderSizePixel = 0
+divider2.Parent = content
+
+-- === BAGIAN 3: NOCLIP (TEMBUS BANGUNAN) ===
+local noclipBtn = Instance.new("TextButton")
+noclipBtn.Size = UDim2.new(1, 0, 0, 34)
+noclipBtn.Position = UDim2.new(0, 0, 0, 228)
+noclipBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
+noclipBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+noclipBtn.Font = Enum.Font.GothamBold
+noclipBtn.TextSize = 13
+noclipBtn.Text = "NOCLIP: OFF  [N]"
+noclipBtn.BorderSizePixel = 0
+noclipBtn.Parent = content
+addCorner(noclipBtn, 7)
+
 -- Logika Minimize
 local minimized = false
 minBtn.MouseButton1Click:Connect(function()
@@ -251,7 +274,7 @@ minBtn.MouseButton1Click:Connect(function()
 		mainFrame.Size = UDim2.new(0, 210, 0, 32)
 		minBtn.Text = "+"
 	else
-		mainFrame.Size = UDim2.new(0, 210, 0, 255)
+		mainFrame.Size = UDim2.new(0, 210, 0, 310)
 		minBtn.Text = "−"
 	end
 end)
@@ -355,6 +378,53 @@ walkSpeedBox.FocusLost:Connect(function()
 		walkSpeedBox.Text = tostring(walkSpeed)
 	end
 end)
+
+-- Fungsi Noclip (Tembus Bangunan)
+local function setCharacterCollision(canCollide)
+	local character = player.Character
+	if not character then return end
+
+	for _, part in ipairs(character:GetDescendants()) do
+		if part:IsA("BasePart") then
+			part.CanCollide = canCollide
+		end
+	end
+end
+
+local function startNoclip()
+	if noclipConnection then
+		noclipConnection:Disconnect()
+		noclipConnection = nil
+	end
+
+	noclipConnection = RunService.Stepped:Connect(function()
+		if not noclipEnabled then return end
+		setCharacterCollision(false)
+	end)
+end
+
+local function stopNoclip()
+	if noclipConnection then
+		noclipConnection:Disconnect()
+		noclipConnection = nil
+	end
+	setCharacterCollision(true)
+end
+
+local function toggleNoclip()
+	noclipEnabled = not noclipEnabled
+	if noclipEnabled then
+		noclipBtn.Text = "NOCLIP: ON  [N]"
+		noclipBtn.BackgroundColor3 = Color3.fromRGB(190, 90, 255)
+		startNoclip()
+	else
+		noclipBtn.Text = "NOCLIP: OFF  [N]"
+		noclipBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
+		stopNoclip()
+	end
+end
+
+noclipBtn.MouseButton1Click:Connect(toggleNoclip)
 
 -- Logika Drag (Geser dari Header)
 local dragging = false
@@ -491,6 +561,8 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 
 	if input.KeyCode == Enum.KeyCode.F then
 		toggleFly()
+	elseif input.KeyCode == Enum.KeyCode.N then
+		toggleNoclip()
 	end
 end)
 
@@ -502,5 +574,8 @@ player.CharacterAdded:Connect(function(character)
 	if walkSpeedEnabled then
 		applyWalkSpeed()
 		startSpeedLoop()
+	end
+	if noclipEnabled then
+		startNoclip()
 	end
 end)
