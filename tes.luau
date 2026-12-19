@@ -10,15 +10,12 @@ local walkSpeedEnabled = false
 local walkSpeed = 32
 local defaultWalkSpeed = 16
 local noclipEnabled = false
-local vehicleSpeedEnabled = false
-local vehicleSpeed = 100
 
 local bodyVelocity
 local bodyGyro
 local flyConnection
 local speedConnection
 local noclipConnection
-local vehicleConnection
 
 -- Hapus GUI lama jika skrip dijalankan ulang
 local existingGui = player:WaitForChild("PlayerGui"):FindFirstChild("FlyGui")
@@ -31,10 +28,10 @@ gui.Name = "FlyGui"
 gui.ResetOnSpawn = false
 gui.Parent = player:WaitForChild("PlayerGui")
 
--- Frame Kotak Utama (tinggi ditambah untuk menu Vehicle Speed)
+-- Frame Kotak Utama (tinggi ditambah untuk menu Noclip)
 local mainFrame = Instance.new("Frame")
-mainFrame.Size = UDim2.new(0, 210, 0, 415)
-mainFrame.Position = UDim2.new(0, 20, 0.5, -207)
+mainFrame.Size = UDim2.new(0, 210, 0, 310)
+mainFrame.Position = UDim2.new(0, 20, 0.5, -155)
 mainFrame.BackgroundColor3 = Color3.fromRGB(24, 24, 28)
 mainFrame.BorderSizePixel = 0
 mainFrame.Active = true
@@ -269,76 +266,6 @@ noclipBtn.BorderSizePixel = 0
 noclipBtn.Parent = content
 addCorner(noclipBtn, 7)
 
--- Garis Pemisah 3
-local divider3 = Instance.new("Frame")
-divider3.Size = UDim2.new(1, 0, 0, 1)
-divider3.Position = UDim2.new(0, 0, 0, 272)
-divider3.BackgroundColor3 = Color3.fromRGB(50, 50, 60)
-divider3.BorderSizePixel = 0
-divider3.Parent = content
-
--- === BAGIAN 4: VEHICLE SPEED (KENDARAAN) ===
-local vehicleToggleBtn = Instance.new("TextButton")
-vehicleToggleBtn.Size = UDim2.new(1, 0, 0, 34)
-vehicleToggleBtn.Position = UDim2.new(0, 0, 0, 282)
-vehicleToggleBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
-vehicleToggleBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-vehicleToggleBtn.Font = Enum.Font.GothamBold
-vehicleToggleBtn.TextSize = 12
-vehicleToggleBtn.Text = "VEHICLE SPEED: OFF"
-vehicleToggleBtn.BorderSizePixel = 0
-vehicleToggleBtn.Parent = content
-addCorner(vehicleToggleBtn, 7)
-
-local vehicleSpeedLabel = Instance.new("TextLabel")
-vehicleSpeedLabel.Size = UDim2.new(1, 0, 0, 16)
-vehicleSpeedLabel.Position = UDim2.new(0, 0, 0, 322)
-vehicleSpeedLabel.BackgroundTransparency = 1
-vehicleSpeedLabel.TextColor3 = Color3.fromRGB(180, 180, 190)
-vehicleSpeedLabel.Font = Enum.Font.Gotham
-vehicleSpeedLabel.TextSize = 11
-vehicleSpeedLabel.Text = "Vehicle Speed (1 - 500)"
-vehicleSpeedLabel.TextXAlignment = Enum.TextXAlignment.Left
-vehicleSpeedLabel.Parent = content
-
-local vehMinusBtn = Instance.new("TextButton")
-vehMinusBtn.Size = UDim2.new(0, 34, 0, 26)
-vehMinusBtn.Position = UDim2.new(0, 0, 0, 340)
-vehMinusBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
-vehMinusBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-vehMinusBtn.Font = Enum.Font.GothamBold
-vehMinusBtn.TextSize = 15
-vehMinusBtn.Text = "-"
-vehMinusBtn.BorderSizePixel = 0
-vehMinusBtn.Parent = content
-addCorner(vehMinusBtn, 6)
-
-local vehSpeedBox = Instance.new("TextBox")
-vehSpeedBox.Size = UDim2.new(1, -78, 0, 26)
-vehSpeedBox.Position = UDim2.new(0, 39, 0, 340)
-vehSpeedBox.BackgroundColor3 = Color3.fromRGB(35, 35, 42)
-vehSpeedBox.TextColor3 = Color3.fromRGB(255, 255, 255)
-vehSpeedBox.Font = Enum.Font.GothamBold
-vehSpeedBox.TextSize = 13
-vehSpeedBox.Text = tostring(vehicleSpeed)
-vehSpeedBox.ClearTextOnFocus = false
-vehSpeedBox.BorderSizePixel = 0
-vehSpeedBox.Parent = content
-addCorner(vehSpeedBox, 6)
-addStroke(vehSpeedBox, Color3.fromRGB(60, 60, 72), 1)
-
-local vehPlusBtn = Instance.new("TextButton")
-vehPlusBtn.Size = UDim2.new(0, 34, 0, 26)
-vehPlusBtn.Position = UDim2.new(1, -34, 0, 340)
-vehPlusBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
-vehPlusBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-vehPlusBtn.Font = Enum.Font.GothamBold
-vehPlusBtn.TextSize = 15
-vehPlusBtn.Text = "+"
-vehPlusBtn.BorderSizePixel = 0
-vehPlusBtn.Parent = content
-addCorner(vehPlusBtn, 6)
-
 -- Logika Minimize
 local minimized = false
 minBtn.MouseButton1Click:Connect(function()
@@ -347,7 +274,7 @@ minBtn.MouseButton1Click:Connect(function()
 		mainFrame.Size = UDim2.new(0, 210, 0, 32)
 		minBtn.Text = "+"
 	else
-		mainFrame.Size = UDim2.new(0, 210, 0, 415)
+		mainFrame.Size = UDim2.new(0, 210, 0, 310)
 		minBtn.Text = "−"
 	end
 end)
@@ -375,7 +302,7 @@ flySpeedBox.FocusLost:Connect(function()
 	end
 end)
 
--- Fungsi WalkSpeed (1 - 200)
+-- Fungsi WalkSpeed (1 - 200) dengan Lock agar tidak di-reset game saat tekan Shift
 local function applyWalkSpeed()
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -498,79 +425,6 @@ local function toggleNoclip()
 end
 
 noclipBtn.MouseButton1Click:Connect(toggleNoclip)
-
--- Fungsi Vehicle Speed (Kendaraan)
-local function applyVehicleSpeed()
-	local character = player.Character
-	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	if not humanoid then return end
-
-	local seat = humanoid.SeatPart
-	if seat and seat:IsA("VehicleSeat") then
-		seat.MaxSpeed = vehicleSpeed
-		seat.Torque = vehicleSpeed * 20
-	end
-end
-
-local function startVehicleLoop()
-	if vehicleConnection then
-		vehicleConnection:Disconnect()
-		vehicleConnection = nil
-	end
-
-	vehicleConnection = RunService.Heartbeat:Connect(function()
-		if not vehicleSpeedEnabled then return end
-		applyVehicleSpeed()
-	end)
-end
-
-local function stopVehicleLoop()
-	if vehicleConnection then
-		vehicleConnection:Disconnect()
-		vehicleConnection = nil
-	end
-end
-
-local function setVehicleSpeed(newSpeed)
-	vehicleSpeed = math.clamp(math.floor(newSpeed), 1, 500)
-	vehSpeedBox.Text = tostring(vehicleSpeed)
-	if vehicleSpeedEnabled then
-		applyVehicleSpeed()
-	end
-end
-
-local function toggleVehicleSpeed()
-	vehicleSpeedEnabled = not vehicleSpeedEnabled
-	if vehicleSpeedEnabled then
-		vehicleToggleBtn.Text = "VEHICLE SPEED: ON"
-		vehicleToggleBtn.BackgroundColor3 = Color3.fromRGB(255, 140, 0)
-		startVehicleLoop()
-		applyVehicleSpeed()
-	else
-		vehicleToggleBtn.Text = "VEHICLE SPEED: OFF"
-		vehicleToggleBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
-		stopVehicleLoop()
-	end
-end
-
-vehicleToggleBtn.MouseButton1Click:Connect(toggleVehicleSpeed)
-
-vehMinusBtn.MouseButton1Click:Connect(function()
-	setVehicleSpeed(vehicleSpeed - 10)
-end)
-
-vehPlusBtn.MouseButton1Click:Connect(function()
-	setVehicleSpeed(vehicleSpeed + 10)
-end)
-
-vehSpeedBox.FocusLost:Connect(function()
-	local num = tonumber(vehSpeedBox.Text)
-	if num then
-		setVehicleSpeed(num)
-	else
-		vehSpeedBox.Text = tostring(vehicleSpeed)
-	end
-end)
 
 -- Logika Drag (Geser dari Header)
 local dragging = false
@@ -723,8 +577,5 @@ player.CharacterAdded:Connect(function(character)
 	end
 	if noclipEnabled then
 		startNoclip()
-	end
-	if vehicleSpeedEnabled then
-		startVehicleLoop()
 	end
 end)
