@@ -5,7 +5,11 @@ local UserInputService = game:GetService("UserInputService")
 local player = Players.LocalPlayer
 
 local flying = false
-local speed = 60
+local flySpeed = 60
+local walkSpeedEnabled = false
+local walkSpeed = 32
+local defaultWalkSpeed = 16
+
 local bodyVelocity
 local bodyGyro
 local flyConnection
@@ -23,8 +27,8 @@ gui.Parent = player:WaitForChild("PlayerGui")
 
 -- Frame Kotak Utama
 local mainFrame = Instance.new("Frame")
-mainFrame.Size = UDim2.new(0, 200, 0, 140)
-mainFrame.Position = UDim2.new(0, 20, 0.5, -70)
+mainFrame.Size = UDim2.new(0, 210, 0, 240)
+mainFrame.Position = UDim2.new(0, 20, 0.5, -120)
 mainFrame.BackgroundColor3 = Color3.fromRGB(24, 24, 28)
 mainFrame.BorderSizePixel = 0
 mainFrame.Active = true
@@ -51,10 +55,10 @@ local title = Instance.new("TextLabel")
 title.Size = UDim2.new(1, -40, 1, 0)
 title.Position = UDim2.new(0, 12, 0, 0)
 title.BackgroundTransparency = 1
-title.Text = "FLY MENU"
+title.Text = "FLY & SPEED MENU"
 title.TextColor3 = Color3.fromRGB(235, 235, 240)
 title.Font = Enum.Font.GothamBold
-title.TextSize = 13
+title.TextSize = 12
 title.TextXAlignment = Enum.TextXAlignment.Left
 title.Parent = header
 
@@ -81,120 +85,237 @@ content.Position = UDim2.new(0, 10, 0, 38)
 content.BackgroundTransparency = 1
 content.Parent = mainFrame
 
--- Tombol Fly ON/OFF
-local button = Instance.new("TextButton")
-button.Size = UDim2.new(1, 0, 0, 36)
-button.Position = UDim2.new(0, 0, 0, 2)
-button.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
-button.TextColor3 = Color3.fromRGB(255, 255, 255)
-button.Font = Enum.Font.GothamBold
-button.TextSize = 14
-button.Text = "FLY: OFF  [F]"
-button.BorderSizePixel = 0
-button.Parent = content
+-- Helper pembuat sudut & stroke
+local function addCorner(parent, radius)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, radius)
+	c.Parent = parent
+end
 
-local btnCorner = Instance.new("UICorner")
-btnCorner.CornerRadius = UDim.new(0, 7)
-btnCorner.Parent = button
+local function addStroke(parent, color, thickness)
+	local s = Instance.new("UIStroke")
+	s.Color = color
+	s.Thickness = thickness
+	s.Parent = parent
+end
 
--- Label Speed
-local speedLabel = Instance.new("TextLabel")
-speedLabel.Size = UDim2.new(1, 0, 0, 18)
-speedLabel.Position = UDim2.new(0, 0, 0, 44)
-speedLabel.BackgroundTransparency = 1
-speedLabel.TextColor3 = Color3.fromRGB(180, 180, 190)
-speedLabel.Font = Enum.Font.Gotham
-speedLabel.TextSize = 12
-speedLabel.Text = "Speed (1 - 100)"
-speedLabel.TextXAlignment = Enum.TextXAlignment.Left
-speedLabel.Parent = content
+-- === BAGIAN 1: FLY ===
+local flyButton = Instance.new("TextButton")
+flyButton.Size = UDim2.new(1, 0, 0, 34)
+flyButton.Position = UDim2.new(0, 0, 0, 2)
+flyButton.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
+flyButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+flyButton.Font = Enum.Font.GothamBold
+flyButton.TextSize = 13
+flyButton.Text = "FLY: OFF  [F]"
+flyButton.BorderSizePixel = 0
+flyButton.Parent = content
+addCorner(flyButton, 7)
 
--- Baris Pengatur Speed
-local minusBtn = Instance.new("TextButton")
-minusBtn.Size = UDim2.new(0, 34, 0, 28)
-minusBtn.Position = UDim2.new(0, 0, 0, 64)
-minusBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
-minusBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-minusBtn.Font = Enum.Font.GothamBold
-minusBtn.TextSize = 16
-minusBtn.Text = "-"
-minusBtn.BorderSizePixel = 0
-minusBtn.Parent = content
+local flySpeedLabel = Instance.new("TextLabel")
+flySpeedLabel.Size = UDim2.new(1, 0, 0, 16)
+flySpeedLabel.Position = UDim2.new(0, 0, 0, 42)
+flySpeedLabel.BackgroundTransparency = 1
+flySpeedLabel.TextColor3 = Color3.fromRGB(180, 180, 190)
+flySpeedLabel.Font = Enum.Font.Gotham
+flySpeedLabel.TextSize = 11
+flySpeedLabel.Text = "Fly Speed (1 - 100)"
+flySpeedLabel.TextXAlignment = Enum.TextXAlignment.Left
+flySpeedLabel.Parent = content
 
-local minusCorner = Instance.new("UICorner")
-minusCorner.CornerRadius = UDim.new(0, 6)
-minusCorner.Parent = minusBtn
+local flyMinusBtn = Instance.new("TextButton")
+flyMinusBtn.Size = UDim2.new(0, 34, 0, 26)
+flyMinusBtn.Position = UDim2.new(0, 0, 0, 60)
+flyMinusBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
+flyMinusBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+flyMinusBtn.Font = Enum.Font.GothamBold
+flyMinusBtn.TextSize = 15
+flyMinusBtn.Text = "-"
+flyMinusBtn.BorderSizePixel = 0
+flyMinusBtn.Parent = content
+addCorner(flyMinusBtn, 6)
 
-local speedBox = Instance.new("TextBox")
-speedBox.Size = UDim2.new(1, -78, 0, 28)
-speedBox.Position = UDim2.new(0, 39, 0, 64)
-speedBox.BackgroundColor3 = Color3.fromRGB(35, 35, 42)
-speedBox.TextColor3 = Color3.fromRGB(255, 255, 255)
-speedBox.Font = Enum.Font.GothamBold
-speedBox.TextSize = 13
-speedBox.Text = tostring(speed)
-speedBox.ClearTextOnFocus = false
-speedBox.BorderSizePixel = 0
-speedBox.Parent = content
+local flySpeedBox = Instance.new("TextBox")
+flySpeedBox.Size = UDim2.new(1, -78, 0, 26)
+flySpeedBox.Position = UDim2.new(0, 39, 0, 60)
+flySpeedBox.BackgroundColor3 = Color3.fromRGB(35, 35, 42)
+flySpeedBox.TextColor3 = Color3.fromRGB(255, 255, 255)
+flySpeedBox.Font = Enum.Font.GothamBold
+flySpeedBox.TextSize = 13
+flySpeedBox.Text = tostring(flySpeed)
+flySpeedBox.ClearTextOnFocus = false
+flySpeedBox.BorderSizePixel = 0
+flySpeedBox.Parent = content
+addCorner(flySpeedBox, 6)
+addStroke(flySpeedBox, Color3.fromRGB(60, 60, 72), 1)
 
-local boxCorner = Instance.new("UICorner")
-boxCorner.CornerRadius = UDim.new(0, 6)
-boxCorner.Parent = speedBox
+local flyPlusBtn = Instance.new("TextButton")
+flyPlusBtn.Size = UDim2.new(0, 34, 0, 26)
+flyPlusBtn.Position = UDim2.new(1, -34, 0, 60)
+flyPlusBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
+flyPlusBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+flyPlusBtn.Font = Enum.Font.GothamBold
+flyPlusBtn.TextSize = 15
+flyPlusBtn.Text = "+"
+flyPlusBtn.BorderSizePixel = 0
+flyPlusBtn.Parent = content
+addCorner(flyPlusBtn, 6)
 
-local boxStroke = Instance.new("UIStroke")
-boxStroke.Color = Color3.fromRGB(60, 60, 72)
-boxStroke.Thickness = 1
-boxStroke.Parent = speedBox
+-- Garis Pemisah
+local divider = Instance.new("Frame")
+divider.Size = UDim2.new(1, 0, 0, 1)
+divider.Position = UDim2.new(0, 0, 0, 98)
+divider.BackgroundColor3 = Color3.fromRGB(50, 50, 60)
+divider.BorderSizePixel = 0
+divider.Parent = content
 
-local plusBtn = Instance.new("TextButton")
-plusBtn.Size = UDim2.new(0, 34, 0, 28)
-plusBtn.Position = UDim2.new(1, -34, 0, 64)
-plusBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
-plusBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-plusBtn.Font = Enum.Font.GothamBold
-plusBtn.TextSize = 16
-plusBtn.Text = "+"
-plusBtn.BorderSizePixel = 0
-plusBtn.Parent = content
+-- === BAGIAN 2: WALKSPEED (SPEED JALAN) ===
+local speedToggleBtn = Instance.new("TextButton")
+speedToggleBtn.Size = UDim2.new(1, 0, 0, 34)
+speedToggleBtn.Position = UDim2.new(0, 0, 0, 110)
+speedToggleBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
+speedToggleBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+speedToggleBtn.Font = Enum.Font.GothamBold
+speedToggleBtn.TextSize = 13
+speedToggleBtn.Text = "SPEED: OFF"
+speedToggleBtn.BorderSizePixel = 0
+speedToggleBtn.Parent = content
+addCorner(speedToggleBtn, 7)
 
-local plusCorner = Instance.new("UICorner")
-plusCorner.CornerRadius = UDim.new(0, 6)
-plusCorner.Parent = plusBtn
+local walkSpeedLabel = Instance.new("TextLabel")
+walkSpeedLabel.Size = UDim2.new(1, 0, 0, 16)
+walkSpeedLabel.Position = UDim2.new(0, 0, 0, 150)
+walkSpeedLabel.BackgroundTransparency = 1
+walkSpeedLabel.TextColor3 = Color3.fromRGB(180, 180, 190)
+walkSpeedLabel.Font = Enum.Font.Gotham
+walkSpeedLabel.TextSize = 11
+walkSpeedLabel.Text = "WalkSpeed (1 - 200)"
+walkSpeedLabel.TextXAlignment = Enum.TextXAlignment.Left
+walkSpeedLabel.Parent = content
+
+local walkMinusBtn = Instance.new("TextButton")
+walkMinusBtn.Size = UDim2.new(0, 34, 0, 26)
+walkMinusBtn.Position = UDim2.new(0, 0, 0, 168)
+walkMinusBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
+walkMinusBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+walkMinusBtn.Font = Enum.Font.GothamBold
+walkMinusBtn.TextSize = 15
+walkMinusBtn.Text = "-"
+walkMinusBtn.BorderSizePixel = 0
+walkMinusBtn.Parent = content
+addCorner(walkMinusBtn, 6)
+
+local walkSpeedBox = Instance.new("TextBox")
+walkSpeedBox.Size = UDim2.new(1, -78, 0, 26)
+walkSpeedBox.Position = UDim2.new(0, 39, 0, 168)
+walkSpeedBox.BackgroundColor3 = Color3.fromRGB(35, 35, 42)
+walkSpeedBox.TextColor3 = Color3.fromRGB(255, 255, 255)
+walkSpeedBox.Font = Enum.Font.GothamBold
+walkSpeedBox.TextSize = 13
+walkSpeedBox.Text = tostring(walkSpeed)
+walkSpeedBox.ClearTextOnFocus = false
+walkSpeedBox.BorderSizePixel = 0
+walkSpeedBox.Parent = content
+addCorner(walkSpeedBox, 6)
+addStroke(walkSpeedBox, Color3.fromRGB(60, 60, 72), 1)
+
+local walkPlusBtn = Instance.new("TextButton")
+walkPlusBtn.Size = UDim2.new(0, 34, 0, 26)
+walkPlusBtn.Position = UDim2.new(1, -34, 0, 168)
+walkPlusBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
+walkPlusBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+walkPlusBtn.Font = Enum.Font.GothamBold
+walkPlusBtn.TextSize = 15
+walkPlusBtn.Text = "+"
+walkPlusBtn.BorderSizePixel = 0
+walkPlusBtn.Parent = content
+addCorner(walkPlusBtn, 6)
 
 -- Logika Minimize
 local minimized = false
 minBtn.MouseButton1Click:Connect(function()
 	minimized = not minimized
 	if minimized then
-		mainFrame.Size = UDim2.new(0, 200, 0, 32)
+		mainFrame.Size = UDim2.new(0, 210, 0, 32)
 		minBtn.Text = "+"
 	else
-		mainFrame.Size = UDim2.new(0, 200, 0, 140)
+		mainFrame.Size = UDim2.new(0, 210, 0, 240)
 		minBtn.Text = "−"
 	end
 end)
 
--- Fungsi Speed 1 - 100
-local function setSpeed(newSpeed)
-	local clamped = math.clamp(math.floor(newSpeed), 1, 100)
-	speed = clamped
-	speedBox.Text = tostring(speed)
+-- Fungsi Fly Speed (1 - 100)
+local function setFlySpeed(newSpeed)
+	flySpeed = math.clamp(math.floor(newSpeed), 1, 100)
+	flySpeedBox.Text = tostring(flySpeed)
 end
 
-minusBtn.MouseButton1Click:Connect(function()
-	setSpeed(speed - 5)
+flyMinusBtn.MouseButton1Click:Connect(function()
+	setFlySpeed(flySpeed - 5)
 end)
 
-plusBtn.MouseButton1Click:Connect(function()
-	setSpeed(speed + 5)
+flyPlusBtn.MouseButton1Click:Connect(function()
+	setFlySpeed(flySpeed + 5)
 end)
 
-speedBox.FocusLost:Connect(function()
-	local num = tonumber(speedBox.Text)
+flySpeedBox.FocusLost:Connect(function()
+	local num = tonumber(flySpeedBox.Text)
 	if num then
-		setSpeed(num)
+		setFlySpeed(num)
 	else
-		speedBox.Text = tostring(speed)
+		flySpeedBox.Text = tostring(flySpeed)
+	end
+end)
+
+-- Fungsi WalkSpeed (1 - 200)
+local function applyWalkSpeed()
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not humanoid then return end
+
+	if walkSpeedEnabled then
+		humanoid.WalkSpeed = walkSpeed
+	else
+		humanoid.WalkSpeed = defaultWalkSpeed
+	end
+end
+
+local function setWalkSpeed(newSpeed)
+	walkSpeed = math.clamp(math.floor(newSpeed), 1, 200)
+	walkSpeedBox.Text = tostring(walkSpeed)
+	if walkSpeedEnabled then
+		applyWalkSpeed()
+	end
+end
+
+local function toggleWalkSpeed()
+	walkSpeedEnabled = not walkSpeedEnabled
+	if walkSpeedEnabled then
+		speedToggleBtn.Text = "SPEED: ON"
+		speedToggleBtn.BackgroundColor3 = Color3.fromRGB(0, 130, 215)
+	else
+		speedToggleBtn.Text = "SPEED: OFF"
+		speedToggleBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
+	end
+	applyWalkSpeed()
+end
+
+speedToggleBtn.MouseButton1Click:Connect(toggleWalkSpeed)
+
+walkMinusBtn.MouseButton1Click:Connect(function()
+	setWalkSpeed(walkSpeed - 5)
+end)
+
+walkPlusBtn.MouseButton1Click:Connect(function()
+	setWalkSpeed(walkSpeed + 5)
+end)
+
+walkSpeedBox.FocusLost:Connect(function()
+	local num = tonumber(walkSpeedBox.Text)
+	if num then
+		setWalkSpeed(num)
+	else
+		walkSpeedBox.Text = tostring(walkSpeed)
 	end
 end)
 
@@ -238,8 +359,8 @@ end)
 -- Fungsi Fly
 local function stopFlying()
 	flying = false
-	button.Text = "FLY: OFF  [F]"
-	button.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
+	flyButton.Text = "FLY: OFF  [F]"
+	flyButton.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
 
 	if flyConnection then
 		flyConnection:Disconnect()
@@ -265,8 +386,8 @@ local function startFlying()
 	if not root then return end
 
 	flying = true
-	button.Text = "FLY: ON  [F]"
-	button.BackgroundColor3 = Color3.fromRGB(0, 170, 95)
+	flyButton.Text = "FLY: ON  [F]"
+	flyButton.BackgroundColor3 = Color3.fromRGB(0, 170, 95)
 
 	bodyVelocity = Instance.new("BodyVelocity")
 	bodyVelocity.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
@@ -311,7 +432,7 @@ local function startFlying()
 		end
 
 		if direction.Magnitude > 0 then
-			direction = direction.Unit * speed * 100
+			direction = direction.Unit * flySpeed * 100
 		end
 
 		bodyVelocity.Velocity = direction
@@ -335,8 +456,12 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	end
 end)
 
-button.MouseButton1Click:Connect(toggleFly)
+flyButton.MouseButton1Click:Connect(toggleFly)
 
-player.CharacterAdded:Connect(function()
+player.CharacterAdded:Connect(function(character)
 	stopFlying()
+	character:WaitForChild("Humanoid")
+	if walkSpeedEnabled then
+		applyWalkSpeed()
+	end
 end)
