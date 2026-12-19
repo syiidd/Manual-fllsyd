@@ -13,6 +13,7 @@ local defaultWalkSpeed = 16
 local bodyVelocity
 local bodyGyro
 local flyConnection
+local speedConnection
 
 -- Hapus GUI lama jika skrip dijalankan ulang
 local existingGui = player:WaitForChild("PlayerGui"):FindFirstChild("FlyGui")
@@ -27,8 +28,8 @@ gui.Parent = player:WaitForChild("PlayerGui")
 
 -- Frame Kotak Utama
 local mainFrame = Instance.new("Frame")
-mainFrame.Size = UDim2.new(0, 210, 0, 240)
-mainFrame.Position = UDim2.new(0, 20, 0.5, -120)
+mainFrame.Size = UDim2.new(0, 210, 0, 255)
+mainFrame.Position = UDim2.new(0, 20, 0.5, -127)
 mainFrame.BackgroundColor3 = Color3.fromRGB(24, 24, 28)
 mainFrame.BorderSizePixel = 0
 mainFrame.Active = true
@@ -112,9 +113,20 @@ flyButton.BorderSizePixel = 0
 flyButton.Parent = content
 addCorner(flyButton, 7)
 
+local flyHint = Instance.new("TextLabel")
+flyHint.Size = UDim2.new(1, 0, 0, 14)
+flyHint.Position = UDim2.new(0, 0, 0, 38)
+flyHint.BackgroundTransparency = 1
+flyHint.TextColor3 = Color3.fromRGB(140, 140, 155)
+flyHint.Font = Enum.Font.Gotham
+flyHint.TextSize = 10
+flyHint.Text = "E = Naik  |  Q = Turun"
+flyHint.TextXAlignment = Enum.TextXAlignment.Center
+flyHint.Parent = content
+
 local flySpeedLabel = Instance.new("TextLabel")
 flySpeedLabel.Size = UDim2.new(1, 0, 0, 16)
-flySpeedLabel.Position = UDim2.new(0, 0, 0, 42)
+flySpeedLabel.Position = UDim2.new(0, 0, 0, 56)
 flySpeedLabel.BackgroundTransparency = 1
 flySpeedLabel.TextColor3 = Color3.fromRGB(180, 180, 190)
 flySpeedLabel.Font = Enum.Font.Gotham
@@ -125,7 +137,7 @@ flySpeedLabel.Parent = content
 
 local flyMinusBtn = Instance.new("TextButton")
 flyMinusBtn.Size = UDim2.new(0, 34, 0, 26)
-flyMinusBtn.Position = UDim2.new(0, 0, 0, 60)
+flyMinusBtn.Position = UDim2.new(0, 0, 0, 74)
 flyMinusBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
 flyMinusBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 flyMinusBtn.Font = Enum.Font.GothamBold
@@ -137,7 +149,7 @@ addCorner(flyMinusBtn, 6)
 
 local flySpeedBox = Instance.new("TextBox")
 flySpeedBox.Size = UDim2.new(1, -78, 0, 26)
-flySpeedBox.Position = UDim2.new(0, 39, 0, 60)
+flySpeedBox.Position = UDim2.new(0, 39, 0, 74)
 flySpeedBox.BackgroundColor3 = Color3.fromRGB(35, 35, 42)
 flySpeedBox.TextColor3 = Color3.fromRGB(255, 255, 255)
 flySpeedBox.Font = Enum.Font.GothamBold
@@ -151,7 +163,7 @@ addStroke(flySpeedBox, Color3.fromRGB(60, 60, 72), 1)
 
 local flyPlusBtn = Instance.new("TextButton")
 flyPlusBtn.Size = UDim2.new(0, 34, 0, 26)
-flyPlusBtn.Position = UDim2.new(1, -34, 0, 60)
+flyPlusBtn.Position = UDim2.new(1, -34, 0, 74)
 flyPlusBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
 flyPlusBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 flyPlusBtn.Font = Enum.Font.GothamBold
@@ -164,7 +176,7 @@ addCorner(flyPlusBtn, 6)
 -- Garis Pemisah
 local divider = Instance.new("Frame")
 divider.Size = UDim2.new(1, 0, 0, 1)
-divider.Position = UDim2.new(0, 0, 0, 98)
+divider.Position = UDim2.new(0, 0, 0, 112)
 divider.BackgroundColor3 = Color3.fromRGB(50, 50, 60)
 divider.BorderSizePixel = 0
 divider.Parent = content
@@ -172,7 +184,7 @@ divider.Parent = content
 -- === BAGIAN 2: WALKSPEED (SPEED JALAN) ===
 local speedToggleBtn = Instance.new("TextButton")
 speedToggleBtn.Size = UDim2.new(1, 0, 0, 34)
-speedToggleBtn.Position = UDim2.new(0, 0, 0, 110)
+speedToggleBtn.Position = UDim2.new(0, 0, 0, 124)
 speedToggleBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
 speedToggleBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 speedToggleBtn.Font = Enum.Font.GothamBold
@@ -184,7 +196,7 @@ addCorner(speedToggleBtn, 7)
 
 local walkSpeedLabel = Instance.new("TextLabel")
 walkSpeedLabel.Size = UDim2.new(1, 0, 0, 16)
-walkSpeedLabel.Position = UDim2.new(0, 0, 0, 150)
+walkSpeedLabel.Position = UDim2.new(0, 0, 0, 164)
 walkSpeedLabel.BackgroundTransparency = 1
 walkSpeedLabel.TextColor3 = Color3.fromRGB(180, 180, 190)
 walkSpeedLabel.Font = Enum.Font.Gotham
@@ -195,7 +207,7 @@ walkSpeedLabel.Parent = content
 
 local walkMinusBtn = Instance.new("TextButton")
 walkMinusBtn.Size = UDim2.new(0, 34, 0, 26)
-walkMinusBtn.Position = UDim2.new(0, 0, 0, 168)
+walkMinusBtn.Position = UDim2.new(0, 0, 0, 182)
 walkMinusBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
 walkMinusBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 walkMinusBtn.Font = Enum.Font.GothamBold
@@ -207,7 +219,7 @@ addCorner(walkMinusBtn, 6)
 
 local walkSpeedBox = Instance.new("TextBox")
 walkSpeedBox.Size = UDim2.new(1, -78, 0, 26)
-walkSpeedBox.Position = UDim2.new(0, 39, 0, 168)
+walkSpeedBox.Position = UDim2.new(0, 39, 0, 182)
 walkSpeedBox.BackgroundColor3 = Color3.fromRGB(35, 35, 42)
 walkSpeedBox.TextColor3 = Color3.fromRGB(255, 255, 255)
 walkSpeedBox.Font = Enum.Font.GothamBold
@@ -221,7 +233,7 @@ addStroke(walkSpeedBox, Color3.fromRGB(60, 60, 72), 1)
 
 local walkPlusBtn = Instance.new("TextButton")
 walkPlusBtn.Size = UDim2.new(0, 34, 0, 26)
-walkPlusBtn.Position = UDim2.new(1, -34, 0, 168)
+walkPlusBtn.Position = UDim2.new(1, -34, 0, 182)
 walkPlusBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
 walkPlusBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 walkPlusBtn.Font = Enum.Font.GothamBold
@@ -239,7 +251,7 @@ minBtn.MouseButton1Click:Connect(function()
 		mainFrame.Size = UDim2.new(0, 210, 0, 32)
 		minBtn.Text = "+"
 	else
-		mainFrame.Size = UDim2.new(0, 210, 0, 240)
+		mainFrame.Size = UDim2.new(0, 210, 0, 255)
 		minBtn.Text = "−"
 	end
 end)
@@ -267,7 +279,7 @@ flySpeedBox.FocusLost:Connect(function()
 	end
 end)
 
--- Fungsi WalkSpeed (1 - 200)
+-- Fungsi WalkSpeed (1 - 200) dengan Lock agar tidak di-reset game saat tekan Shift
 local function applyWalkSpeed()
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -277,6 +289,29 @@ local function applyWalkSpeed()
 		humanoid.WalkSpeed = walkSpeed
 	else
 		humanoid.WalkSpeed = defaultWalkSpeed
+	end
+end
+
+local function startSpeedLoop()
+	if speedConnection then
+		speedConnection:Disconnect()
+		speedConnection = nil
+	end
+
+	speedConnection = RunService.Heartbeat:Connect(function()
+		if not walkSpeedEnabled then return end
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if humanoid and humanoid.WalkSpeed ~= walkSpeed then
+			humanoid.WalkSpeed = walkSpeed
+		end
+	end)
+end
+
+local function stopSpeedLoop()
+	if speedConnection then
+		speedConnection:Disconnect()
+		speedConnection = nil
 	end
 end
 
@@ -293,9 +328,11 @@ local function toggleWalkSpeed()
 	if walkSpeedEnabled then
 		speedToggleBtn.Text = "SPEED: ON"
 		speedToggleBtn.BackgroundColor3 = Color3.fromRGB(0, 130, 215)
+		startSpeedLoop()
 	else
 		speedToggleBtn.Text = "SPEED: OFF"
 		speedToggleBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
+		stopSpeedLoop()
 	end
 	applyWalkSpeed()
 end
@@ -423,11 +460,12 @@ local function startFlying()
 			direction += camera.CFrame.RightVector
 		end
 
-		if UserInputService:IsKeyDown(Enum.KeyCode.Space) then
+		-- E untuk Naik (Up) dan Q untuk Turun (Down)
+		if UserInputService:IsKeyDown(Enum.KeyCode.E) then
 			direction += Vector3.yAxis
 		end
 
-		if UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) then
+		if UserInputService:IsKeyDown(Enum.KeyCode.Q) then
 			direction -= Vector3.yAxis
 		end
 
@@ -463,5 +501,6 @@ player.CharacterAdded:Connect(function(character)
 	character:WaitForChild("Humanoid")
 	if walkSpeedEnabled then
 		applyWalkSpeed()
+		startSpeedLoop()
 	end
 end)
