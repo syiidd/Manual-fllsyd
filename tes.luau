@@ -334,9 +334,31 @@ local function applyVehicleSpeed()
 	pcall(function()
 		local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 		local seat = hum and hum.SeatPart
-		if seat and seat:IsA("VehicleSeat") then
+		if not seat then return end
+
+		-- Tetap set bawaan untuk mobil biasa
+		if seat:IsA("VehicleSeat") then
 			seat.MaxSpeed = state.vehicleSpeed
 			seat.Torque = state.vehicleSpeed * 20
+		end
+
+		-- Dorong langsung fisika mobil (bekerja untuk A-Chassis / custom car)
+		local throttle = 0
+		if UserInputService:IsKeyDown(Enum.KeyCode.W) or UserInputService:IsKeyDown(Enum.KeyCode.Up) then
+			throttle = 1
+		elseif UserInputService:IsKeyDown(Enum.KeyCode.S) or UserInputService:IsKeyDown(Enum.KeyCode.Down) then
+			throttle = -1
+		end
+
+		if throttle ~= 0 then
+			local look = seat.CFrame.LookVector
+			local currentVel = seat.AssemblyLinearVelocity
+			-- Pertahankan sumbu Y agar mobil tetap menempel di tanah (tidak terbang)
+			seat.AssemblyLinearVelocity = Vector3.new(
+				look.X * state.vehicleSpeed * throttle,
+				currentVel.Y,
+				look.Z * state.vehicleSpeed * throttle
+			)
 		end
 	end)
 end
