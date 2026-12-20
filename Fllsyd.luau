@@ -15,6 +15,9 @@ local state = {
 	vehicleSpeed = 100,
 	currentVehSpeed = 0,
 	accelTime = 1.5,
+	following = false,
+	followTarget = nil,
+	followDistance = 4,
 	minimized = false,
 }
 
@@ -102,8 +105,8 @@ local function makeDivider(parent, yPos)
 end
 
 local mainFrame = Instance.new("Frame")
-mainFrame.Size = UDim2.new(0, 210, 0, 485)
-mainFrame.Position = UDim2.new(0, 20, 0.5, -242)
+mainFrame.Size = UDim2.new(0, 210, 0, 525)
+mainFrame.Position = UDim2.new(0, 20, 0.5, -262)
 mainFrame.BackgroundColor3 = Color3.fromRGB(24, 24, 28)
 mainFrame.BorderSizePixel = 0
 mainFrame.Active = true
@@ -129,7 +132,7 @@ content.Parent = mainFrame
 
 minBtn.MouseButton1Click:Connect(function()
 	state.minimized = not state.minimized
-	mainFrame.Size = state.minimized and UDim2.new(0, 210, 0, 32) or UDim2.new(0, 210, 0, 485)
+	mainFrame.Size = state.minimized and UDim2.new(0, 210, 0, 32) or UDim2.new(0, 210, 0, 525)
 	minBtn.Text = state.minimized and "+" or "−"
 end)
 
@@ -432,11 +435,13 @@ end)
 makeDivider(content, 378)
 
 do
-	makeLabel(content, UDim2.new(1, 0, 0, 16), UDim2.new(0, 0, 0, 386), "Teleport to Player", 11)
+	makeLabel(content, UDim2.new(1, 0, 0, 16), UDim2.new(0, 0, 0, 386), "Teleport & Follow", 11)
 
-	local tpBox = makeBox(content, UDim2.new(1, -56, 0, 28), UDim2.new(0, 0, 0, 405), "", "Ketik nama...")
+	local tpBox = makeBox(content, UDim2.new(1, 0, 0, 28), UDim2.new(0, 0, 0, 406), "", "Ketik nama...")
 	tpBox.TextSize = 11
-	local tpBtn = makeButton(content, UDim2.new(0, 50, 0, 28), UDim2.new(1, -50, 0, 405), "TP", 12, Color3.fromRGB(0, 140, 110))
+
+	local tpBtn = makeButton(content, UDim2.new(0.48, 0, 0, 32), UDim2.new(0, 0, 0, 442), "TELEPORT", 11, Color3.fromRGB(0, 140, 110))
+	local followBtn = makeButton(content, UDim2.new(0.48, 0, 0, 32), UDim2.new(0.52, 0, 0, 442), "FOLLOW: OFF", 10, Color3.fromRGB(45, 45, 55))
 
 	local function findPlayer(query)
 		query = query:lower():gsub("%s+", "")
@@ -454,54 +459,21 @@ do
 		return nil
 	end
 
-	local function flashBtn(text, color)
-		tpBtn.Text = text
-		tpBtn.BackgroundColor3 = color
-		task.delay(1, function()
-			if tpBtn and tpBtn.Parent then
-				tpBtn.Text = "TP"
-				tpBtn.BackgroundColor3 = Color3.fromRGB(0, 140, 110)
-			end
-		end)
-	end
-
-	local function teleportToPlayer()
-		local targetPlr = findPlayer(tpBox.Text)
-		if not targetPlr then
-			flashBtn("404", Color3.fromRGB(180, 60, 60))
-			return
-		end
-
-		local targetChar = targetPlr.Character
-		local targetRoot = targetChar and (
-			targetChar:FindFirstChild("HumanoidRootPart")
+	local function getTargetRoot(targetPlr)
+		local targetChar = targetPlr and targetPlr.Character
+		if not targetChar then return nil, nil end
+		local root = targetChar:FindFirstChild("HumanoidRootPart")
 			or targetChar:FindFirstChild("Torso")
 			or targetChar:FindFirstChild("UpperTorso")
 			or targetChar:FindFirstChildWhichIsA("BasePart")
-		)
+		return root, targetChar
+	end
 
-		local destCFrame
-		if targetRoot then
-			destCFrame = targetRoot.CFrame * CFrame.new(0, 3, -4)
-		elseif targetChar then
-			local ok, pivot = pcall(function() return targetChar:GetPivot() end)
-			if ok and pivot then
-				destCFrame = pivot * CFrame.new(0, 3, -4)
-			end
-		end
-
+	local function moveTo(destCFrame)
 		local myChar = player.Character
 		local myHum = myChar and myChar:FindFirstChildOfClass("Humanoid")
 		local myTarget = getFlyTarget()
-
-		if not destCFrame or not myTarget then
-			flashBtn("ERR", Color3.fromRGB(180, 60, 60))
-			return
-		end
-
-		pcall(function()
-			player:RequestStreamAroundAsync(destCFrame.Position)
-		end)
+		if not myTarget then return false end
 
 		pcall(function()
 			myTarget.AssemblyLinearVelocity = Vector3.zero
@@ -520,11 +492,97 @@ do
 				myTarget.CFrame = destCFrame
 			end
 		end)
+		return true
+	end
 
-		flashBtn("OK!", Color3.fromRGB(0, 170, 95))
+	local function flashBtn(btn, text, color, resetText, resetColor)
+		btn.Text = text
+		btn.BackgroundColor3 = color
+		task.delay(1, function()
+			if btn and btn.Parent then
+				btn.Text = resetText
+				btn.BackgroundColor3 = resetColor
+			end
+		end)
+	end
+
+	local function teleportToPlayer()
+		local targetPlr = findPlayer(tpBox.Text)
+		if not targetPlr then
+			flashBtn(tpBtn, "404", Color3.fromRGB(180, 60, 60), "TELEPORT", Color3.fromRGB(0, 140, 110))
+			return
+		end
+
+		local targetRoot, targetChar = getTargetRoot(targetPlr)
+		local destCFrame
+		if targetRoot then
+			destCFrame = targetRoot.CFrame * CFrame.new(0, 3, -4)
+		elseif targetChar then
+			local ok, pivot = pcall(function() return targetChar:GetPivot() end)
+			if ok and pivot then
+				destCFrame = pivot * CFrame.new(0, 3, -4)
+			end
+		end
+
+		if not destCFrame then
+			flashBtn(tpBtn, "ERR", Color3.fromRGB(180, 60, 60), "TELEPORT", Color3.fromRGB(0, 140, 110))
+			return
+		end
+
+		pcall(function()
+			player:RequestStreamAroundAsync(destCFrame.Position)
+		end)
+
+		moveTo(destCFrame)
+		flashBtn(tpBtn, "OK!", Color3.fromRGB(0, 170, 95), "TELEPORT", Color3.fromRGB(0, 140, 110))
+	end
+
+	local function stopFollow()
+		state.following = false
+		state.followTarget = nil
+		followBtn.Text = "FOLLOW: OFF"
+		followBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
+		if conns.follow then
+			conns.follow:Disconnect()
+			conns.follow = nil
+		end
+	end
+
+	local function startFollow()
+		local targetPlr = findPlayer(tpBox.Text)
+		if not targetPlr then
+			flashBtn(followBtn, "404", Color3.fromRGB(180, 60, 60), "FOLLOW: OFF", Color3.fromRGB(45, 45, 55))
+			return
+		end
+
+		state.following = true
+		state.followTarget = targetPlr
+		followBtn.Text = "FOLLOW: ON"
+		followBtn.BackgroundColor3 = Color3.fromRGB(0, 130, 215)
+
+		if conns.follow then conns.follow:Disconnect() end
+		conns.follow = RunService.Heartbeat:Connect(function()
+			if not state.following or not state.followTarget or not state.followTarget.Parent then
+				stopFollow()
+				return
+			end
+
+			local targetRoot = getTargetRoot(state.followTarget)
+			if not targetRoot then return end
+
+			local destCFrame = targetRoot.CFrame * CFrame.new(0, 0, state.followDistance)
+			moveTo(destCFrame)
+		end)
 	end
 
 	tpBtn.MouseButton1Click:Connect(teleportToPlayer)
+	followBtn.MouseButton1Click:Connect(function()
+		if state.following then
+			stopFollow()
+		else
+			startFollow()
+		end
+	end)
 	tpBox.FocusLost:Connect(function(enterPressed)
 		if enterPressed then
 			teleportToPlayer()
