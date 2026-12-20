@@ -14,14 +14,13 @@ local state = {
 	vehicleSpeedEnabled = false,
 	vehicleSpeed = 100,
 	currentVehSpeed = 0,
-	accelTime = 1.5, -- Durasi akselerasi dari 0 ke target (detik)
+	accelTime = 1.5,
 	minimized = false,
 }
 
 local conns = {}
 local bodyVelocity, bodyGyro
 
--- Hapus GUI lama jika skrip dijalankan ulang
 local existingGui = player:WaitForChild("PlayerGui"):FindFirstChild("FlyGui")
 if existingGui then
 	existingGui:Destroy()
@@ -102,7 +101,6 @@ local function makeDivider(parent, yPos)
 	d.Parent = parent
 end
 
--- === FRAME UTAMA (tinggi ditambah untuk menu Teleport) ===
 local mainFrame = Instance.new("Frame")
 mainFrame.Size = UDim2.new(0, 210, 0, 485)
 mainFrame.Position = UDim2.new(0, 20, 0.5, -242)
@@ -129,14 +127,12 @@ content.Position = UDim2.new(0, 10, 0, 38)
 content.BackgroundTransparency = 1
 content.Parent = mainFrame
 
--- === TOMBOL MINIMIZE ===
 minBtn.MouseButton1Click:Connect(function()
 	state.minimized = not state.minimized
 	mainFrame.Size = state.minimized and UDim2.new(0, 210, 0, 32) or UDim2.new(0, 210, 0, 485)
 	minBtn.Text = state.minimized and "+" or "−"
 end)
 
--- === DRAG ===
 do
 	local dragging = false
 	local dragStart, startPos
@@ -164,7 +160,6 @@ do
 	end)
 end
 
--- === BAGIAN 1: FLY (BISA BAWA KENDARAAN) ===
 local flyButton = makeButton(content, UDim2.new(1, 0, 0, 34), UDim2.new(0, 0, 0, 2), "FLY: OFF  [F]", 13)
 makeLabel(content, UDim2.new(1, 0, 0, 14), UDim2.new(0, 0, 0, 38), "E = Naik  |  Q = Turun", 10, Color3.fromRGB(140, 140, 155), Enum.TextXAlignment.Center)
 makeLabel(content, UDim2.new(1, 0, 0, 16), UDim2.new(0, 0, 0, 56), "Fly Speed (1 - 100)", 11)
@@ -264,7 +259,6 @@ flyButton.MouseButton1Click:Connect(toggleFly)
 
 makeDivider(content, 112)
 
--- === BAGIAN 2: WALKSPEED ===
 local speedBtn = makeButton(content, UDim2.new(1, 0, 0, 34), UDim2.new(0, 0, 0, 124), "SPEED: OFF", 13)
 makeLabel(content, UDim2.new(1, 0, 0, 16), UDim2.new(0, 0, 0, 164), "WalkSpeed (1 - 200)", 11)
 
@@ -319,7 +313,6 @@ end)
 
 makeDivider(content, 218)
 
--- === BAGIAN 3: NOCLIP ===
 local noclipBtn = makeButton(content, UDim2.new(1, 0, 0, 34), UDim2.new(0, 0, 0, 228), "NOCLIP: OFF  [N]", 13)
 
 local function setCollide(val)
@@ -355,7 +348,6 @@ noclipBtn.MouseButton1Click:Connect(toggleNoclip)
 
 makeDivider(content, 272)
 
--- === BAGIAN 4: VEHICLE SPEED (DENGAN AKSELERASI) ===
 local vehBtn = makeButton(content, UDim2.new(1, 0, 0, 34), UDim2.new(0, 0, 0, 282), "VEHICLE SPEED: OFF", 12)
 makeLabel(content, UDim2.new(1, 0, 0, 16), UDim2.new(0, 0, 0, 322), "Vehicle Speed (Min 1)", 11)
 
@@ -439,21 +431,22 @@ end)
 
 makeDivider(content, 378)
 
--- === BAGIAN 5: TELEPORT KE PEMAIN ===
 do
 	makeLabel(content, UDim2.new(1, 0, 0, 16), UDim2.new(0, 0, 0, 386), "Teleport to Player", 11)
 
-	local tpBox = makeBox(content, UDim2.new(1, -56, 0, 28), UDim2.new(0, 0, 0, 405), "", "Nama pemain...")
+	local tpBox = makeBox(content, UDim2.new(1, -56, 0, 28), UDim2.new(0, 0, 0, 405), "", "Ketik nama...")
 	tpBox.TextSize = 11
 	local tpBtn = makeButton(content, UDim2.new(0, 50, 0, 28), UDim2.new(1, -50, 0, 405), "TP", 12, Color3.fromRGB(0, 140, 110))
 
 	local function findPlayer(query)
-		query = query:lower()
+		query = query:lower():gsub("%s+", "")
 		if query == "" then return nil end
 
 		for _, plr in ipairs(Players:GetPlayers()) do
 			if plr ~= player then
-				if plr.Name:lower():sub(1, #query) == query or plr.DisplayName:lower():sub(1, #query) == query then
+				local uname = plr.Name:lower()
+				local dname = plr.DisplayName:lower()
+				if uname:find(query, 1, true) or dname:find(query, 1, true) then
 					return plr
 				end
 			end
@@ -461,33 +454,56 @@ do
 		return nil
 	end
 
-	local function teleportToPlayer()
-		local targetPlr = findPlayer(tpBox.Text)
-		if not targetPlr or not targetPlr.Character then
-			tpBtn.Text = "NO!"
-			tpBtn.BackgroundColor3 = Color3.fromRGB(180, 60, 60)
-			task.delay(1, function()
+	local function flashBtn(text, color)
+		tpBtn.Text = text
+		tpBtn.BackgroundColor3 = color
+		task.delay(1, function()
+			if tpBtn and tpBtn.Parent then
 				tpBtn.Text = "TP"
 				tpBtn.BackgroundColor3 = Color3.fromRGB(0, 140, 110)
-			end)
+			end
+		end)
+	end
+
+	local function teleportToPlayer()
+		local targetPlr = findPlayer(tpBox.Text)
+		if not targetPlr then
+			flashBtn("404", Color3.fromRGB(180, 60, 60))
 			return
 		end
 
-		local targetRoot = targetPlr.Character:FindFirstChild("HumanoidRootPart")
+		local targetChar = targetPlr.Character
+		local targetRoot = targetChar and (targetChar:FindFirstChild("HumanoidRootPart") or targetChar:FindFirstChildWhichIsA("BasePart"))
+		local myChar = player.Character
+		local myHum = myChar and myChar:FindFirstChildOfClass("Humanoid")
 		local myTarget = getFlyTarget()
-		if not targetRoot or not myTarget then return end
+
+		if not targetRoot or not myTarget then
+			flashBtn("ERR", Color3.fromRGB(180, 60, 60))
+			return
+		end
+
+		local destCFrame = targetRoot.CFrame * CFrame.new(0, 3, -4)
 
 		pcall(function()
-			-- Pindahkan karakter atau kendaraan ke dekat pemain target
-			myTarget.CFrame = targetRoot.CFrame * CFrame.new(0, 3, -4)
+			myTarget.AssemblyLinearVelocity = Vector3.zero
+			myTarget.AssemblyAngularVelocity = Vector3.zero
+
+			if myHum and myHum.SeatPart then
+				local vehModel = myTarget:FindFirstAncestorOfClass("Model")
+				if vehModel then
+					vehModel:PivotTo(destCFrame)
+				else
+					myTarget.CFrame = destCFrame
+				end
+			elseif myChar then
+				myChar:PivotTo(destCFrame)
+			else
+				myTarget.CFrame = destCFrame
+			end
 		end)
 
-		tpBtn.Text = "OK!"
-		tpBtn.BackgroundColor3 = Color3.fromRGB(0, 170, 95)
-		task.delay(0.8, function()
-			tpBtn.Text = "TP"
-			tpBtn.BackgroundColor3 = Color3.fromRGB(0, 140, 110)
-		end)
+		flashBtn("OK!", Color3.fromRGB(0, 170, 95))
 	end
 
 	tpBtn.MouseButton1Click:Connect(teleportToPlayer)
@@ -498,7 +514,6 @@ do
 	end)
 end
 
--- === HOTKEY & RESPAWN ===
 UserInputService.InputBegan:Connect(function(input, gp)
 	if gp then return end
 	if input.KeyCode == Enum.KeyCode.F then
