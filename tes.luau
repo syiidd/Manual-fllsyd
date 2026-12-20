@@ -1,589 +1,444 @@
-
---[[
-    MODERN DARK SIDEBAR GUI
-    Roblox LocalScript
-    Target: PC
-    Pages:
-      Dashboard
-      Movement
-      Character
-      Vehicle
-      Settings
-]]
-
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local player = Players.LocalPlayer
-local playerGui = player:WaitForChild("PlayerGui")
-
--- CLEANUP
-local old = playerGui:FindFirstChild("FlyGui")
-if old then
-    old:Destroy()
-end
 
 local state = {
-    fly = false,
-    flySpeed = 60,
-    walkSpeed = 32,
-    speed = false,
-    noclip = false,
-    vehicleSpeed = 100,
-    vehicle = false,
-    minimized = false,
+	flying = false,
+	flySpeed = 60,
+	walkSpeedEnabled = false,
+	walkSpeed = 32,
+	defaultWalkSpeed = 16,
+	noclipEnabled = false,
+	vehicleSpeedEnabled = false,
+	vehicleSpeed = 100,
+	minimized = false,
 }
 
-local colors = {
-    background = Color3.fromRGB(17, 19, 26),
-    sidebar = Color3.fromRGB(21, 23, 31),
-    panel = Color3.fromRGB(27, 30, 40),
-    button = Color3.fromRGB(36, 40, 52),
-    accent = Color3.fromRGB(80, 130, 255),
-    success = Color3.fromRGB(50, 190, 125),
-    danger = Color3.fromRGB(225, 75, 85),
-    text = Color3.fromRGB(240, 242, 250),
-    muted = Color3.fromRGB(145, 153, 173),
-    stroke = Color3.fromRGB(48, 53, 68),
-}
+local conns = {}
+local bodyVelocity, bodyGyro
+
+-- Hapus GUI lama jika skrip dijalankan ulang
+local existingGui = player:WaitForChild("PlayerGui"):FindFirstChild("FlyGui")
+if existingGui then
+	existingGui:Destroy()
+end
 
 local gui = Instance.new("ScreenGui")
 gui.Name = "FlyGui"
 gui.ResetOnSpawn = false
-gui.IgnoreGuiInset = true
-gui.Parent = playerGui
+gui.Parent = player:WaitForChild("PlayerGui")
 
-local function corner(obj, radius)
-    local c = Instance.new("UICorner")
-    c.CornerRadius = UDim.new(0, radius or 8)
-    c.Parent = obj
+local function addCorner(parent, radius)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, radius)
+	c.Parent = parent
 end
 
-local function stroke(obj)
-    local s = Instance.new("UIStroke")
-    s.Color = colors.stroke
-    s.Thickness = 1
-    s.Parent = obj
+local function addStroke(parent, color, thickness)
+	local s = Instance.new("UIStroke")
+	s.Color = color
+	s.Thickness = thickness
+	s.Parent = parent
 end
 
-local function new(class, parent, props)
-    local obj = Instance.new(class)
-    for k, v in pairs(props or {}) do
-        obj[k] = v
-    end
-    obj.Parent = parent
-    return obj
+local function makeButton(parent, size, pos, text, textSize, bg)
+	local btn = Instance.new("TextButton")
+	btn.Size = size
+	btn.Position = pos
+	btn.BackgroundColor3 = bg or Color3.fromRGB(45, 45, 55)
+	btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+	btn.Font = Enum.Font.GothamBold
+	btn.TextSize = textSize or 13
+	btn.Text = text
+	btn.BorderSizePixel = 0
+	btn.Parent = parent
+	addCorner(btn, 7)
+	return btn
 end
 
-local function label(parent, text, size, pos, fontSize, color)
-    return new("TextLabel", parent, {
-        Text = text,
-        Size = size,
-        Position = pos,
-        BackgroundTransparency = 1,
-        TextColor3 = color or colors.text,
-        Font = Enum.Font.Gotham,
-        TextSize = fontSize or 13,
-        TextXAlignment = Enum.TextXAlignment.Left,
-    })
+local function makeLabel(parent, size, pos, text, textSize, color, align)
+	local lbl = Instance.new("TextLabel")
+	lbl.Size = size
+	lbl.Position = pos
+	lbl.BackgroundTransparency = 1
+	lbl.TextColor3 = color or Color3.fromRGB(180, 180, 190)
+	lbl.Font = Enum.Font.Gotham
+	lbl.TextSize = textSize or 11
+	lbl.Text = text
+	lbl.TextXAlignment = align or Enum.TextXAlignment.Left
+	lbl.Parent = parent
+	return lbl
 end
 
-local function button(parent, text, size, pos, color)
-    local b = new("TextButton", parent, {
-        Text = text,
-        Size = size,
-        Position = pos,
-        BackgroundColor3 = color or colors.button,
-        TextColor3 = colors.text,
-        Font = Enum.Font.GothamBold,
-        TextSize = 12,
-        BorderSizePixel = 0,
-        AutoButtonColor = true,
-    })
-    corner(b, 7)
-    return b
+local function makeBox(parent, size, pos, text)
+	local box = Instance.new("TextBox")
+	box.Size = size
+	box.Position = pos
+	box.BackgroundColor3 = Color3.fromRGB(35, 35, 42)
+	box.TextColor3 = Color3.fromRGB(255, 255, 255)
+	box.Font = Enum.Font.GothamBold
+	box.TextSize = 13
+	box.Text = text
+	box.ClearTextOnFocus = false
+	box.BorderSizePixel = 0
+	box.Parent = parent
+	addCorner(box, 6)
+	addStroke(box, Color3.fromRGB(60, 60, 72), 1)
+	return box
 end
 
--- MAIN WINDOW
-
-local main = new("Frame", gui, {
-    Name = "Main",
-    Size = UDim2.fromOffset(650, 440),
-    Position = UDim2.new(0.5, -325, 0.5, -220),
-    BackgroundColor3 = colors.background,
-    BorderSizePixel = 0,
-    ClipsDescendants = true,
-})
-corner(main, 12)
-stroke(main)
-
--- HEADER
-
-local header = new("Frame", main, {
-    Size = UDim2.new(1, 0, 0, 48),
-    BackgroundColor3 = colors.sidebar,
-    BorderSizePixel = 0,
-})
-
-label(header, "  ◆  CONTROL PANEL",
-    UDim2.new(0, 240, 1, 0),
-    UDim2.fromOffset(10, 0),
-    15,
-    colors.text
-).Font = Enum.Font.GothamBold
-
-label(header, "PLAYER UTILITY",
-    UDim2.fromOffset(140, 30),
-    UDim2.new(1, -195, 0, 9),
-    10,
-    colors.muted
-)
-
-local minimize = button(
-    header, "—",
-    UDim2.fromOffset(30, 28),
-    UDim2.new(1, -75, 0, 10)
-)
-
-local close = button(
-    header, "X",
-    UDim2.fromOffset(30, 28),
-    UDim2.new(1, -38, 0, 10),
-    colors.danger
-)
-
--- SIDEBAR
-
-local sidebar = new("Frame", main, {
-    Size = UDim2.new(0, 155, 1, -48),
-    Position = UDim2.fromOffset(0, 48),
-    BackgroundColor3 = colors.sidebar,
-    BorderSizePixel = 0,
-})
-
-label(sidebar, "MAIN MENU",
-    UDim2.new(1, -20, 0, 25),
-    UDim2.fromOffset(15, 12),
-    10,
-    colors.muted
-)
-
-local navItems = {
-    {"Dashboard", "⌂"},
-    {"Movement", "➤"},
-    {"Character", "◈"},
-    {"Vehicle", "▣"},
-    {"Settings", "⚙"},
-}
-
-local pages = {}
-local navButtons = {}
-
-local content = new("Frame", main, {
-    Name = "Content",
-    Size = UDim2.new(1, -175, 1, -68),
-    Position = UDim2.fromOffset(165, 58),
-    BackgroundTransparency = 1,
-})
-
-local function createPage(name)
-    local page = new("ScrollingFrame", content, {
-        Name = name,
-        Size = UDim2.fromScale(1, 1),
-        BackgroundTransparency = 1,
-        BorderSizePixel = 0,
-        ScrollBarThickness = 3,
-        ScrollBarImageColor3 = colors.accent,
-        CanvasSize = UDim2.new(0, 0, 0, 0),
-        AutomaticCanvasSize = Enum.AutomaticSize.Y,
-        Visible = false,
-    })
-
-    new("UIPadding", page, {
-        PaddingRight = UDim.new(0, 12),
-        PaddingBottom = UDim.new(0, 12),
-    })
-
-    new("UIListLayout", page, {
-        Padding = UDim.new(0, 12),
-        SortOrder = Enum.SortOrder.LayoutOrder,
-    })
-
-    pages[name] = page
-    return page
+local function makeDivider(parent, yPos)
+	local d = Instance.new("Frame")
+	d.Size = UDim2.new(1, 0, 0, 1)
+	d.Position = UDim2.new(0, 0, 0, yPos)
+	d.BackgroundColor3 = Color3.fromRGB(50, 50, 60)
+	d.BorderSizePixel = 0
+	d.Parent = parent
 end
 
-local function showPage(name)
-    for pageName, page in pairs(pages) do
-        page.Visible = pageName == name
-    end
-
-    for pageName, btn in pairs(navButtons) do
-        btn.BackgroundColor3 =
-            pageName == name and colors.accent or colors.sidebar
-    end
-end
-
-for i, item in ipairs(navItems) do
-    local name = item[1]
-
-    local b = button(
-        sidebar,
-        item[2] .. "    " .. name,
-        UDim2.new(1, -18, 0, 36),
-        UDim2.fromOffset(9, 48 + (i - 1) * 44),
-        colors.sidebar
-    )
-
-    b.TextXAlignment = Enum.TextXAlignment.Left
-    b.TextSize = 12
-
-    navButtons[name] = b
-    b.MouseButton1Click:Connect(function()
-        showPage(name)
-    end)
-end
-
--- UI HELPERS
-
-local function section(parent, title)
-    local box = new("Frame", parent, {
-        Size = UDim2.new(1, 0, 0, 110),
-        BackgroundColor3 = colors.panel,
-        BorderSizePixel = 0,
-        AutomaticSize = Enum.AutomaticSize.Y,
-    })
-    corner(box, 9)
-    stroke(box)
-
-    label(box, title,
-        UDim2.new(1, -24, 0, 32),
-        UDim2.fromOffset(12, 5),
-        13,
-        colors.text
-    ).Font = Enum.Font.GothamBold
-
-    local body = new("Frame", box, {
-        Position = UDim2.fromOffset(12, 40),
-        Size = UDim2.new(1, -24, 0, 30),
-        BackgroundTransparency = 1,
-        AutomaticSize = Enum.AutomaticSize.Y,
-    })
-
-    new("UIListLayout", body, {
-        Padding = UDim.new(0, 8),
-        SortOrder = Enum.SortOrder.LayoutOrder,
-    })
-
-    return body
-end
-
-local function statusRow(parent, name, initial)
-    local row = new("Frame", parent, {
-        Size = UDim2.new(1, 0, 0, 35),
-        BackgroundTransparency = 1,
-    })
-
-    label(row, name,
-        UDim2.new(0.65, 0, 1, 0),
-        UDim2.fromOffset(0, 0),
-        12,
-        colors.muted
-    )
-
-    local toggle = button(
-        row,
-        initial and "ON" or "OFF",
-        UDim2.fromOffset(75, 27),
-        UDim2.new(1, -75, 0, 3),
-        initial and colors.success or colors.button
-    )
-
-    return toggle
-end
-
-local function numberRow(parent, title, initial, callback)
-    local row = new("Frame", parent, {
-        Size = UDim2.new(1, 0, 0, 35),
-        BackgroundTransparency = 1,
-    })
-
-    label(row, title,
-        UDim2.new(0.48, 0, 1, 0),
-        UDim2.fromOffset(0, 0),
-        12,
-        colors.muted
-    )
-
-    local minus = button(row, "-",
-        UDim2.fromOffset(30, 28),
-        UDim2.new(0.55, 0, 0, 3)
-    )
-
-    local box = new("TextBox", row, {
-        Size = UDim2.fromOffset(65, 28),
-        Position = UDim2.new(0.55, 36, 0, 3),
-        BackgroundColor3 = colors.background,
-        TextColor3 = colors.text,
-        Font = Enum.Font.GothamBold,
-        TextSize = 12,
-        Text = tostring(initial),
-        ClearTextOnFocus = false,
-        BorderSizePixel = 0,
-    })
-    corner(box, 6)
-
-    local plus = button(row, "+",
-        UDim2.fromOffset(30, 28),
-        UDim2.new(0.55, 108, 0, 3)
-    )
-
-    local value = initial
-
-    local function update(v)
-        value = math.floor(callback(v))
-        box.Text = tostring(value)
-    end
-
-    minus.MouseButton1Click:Connect(function()
-        update(value - 5)
-    end)
-
-    plus.MouseButton1Click:Connect(function()
-        update(value + 5)
-    end)
-
-    box.FocusLost:Connect(function()
-        update(tonumber(box.Text) or value)
-    end)
-
-    return box
-end
-
--- DASHBOARD
-
-local dashboard = createPage("Dashboard")
-
-local welcome = section(dashboard, "Welcome back!")
-label(welcome, "Your control center is ready.",
-    UDim2.new(1, 0, 0, 25),
-    UDim2.new(0, 0, 0, 0),
-    12,
-    colors.muted
-)
-
-local overview = section(dashboard, "Feature Overview")
-
-local flyStatus = statusRow(overview, "Fly", false)
-local speedStatus = statusRow(overview, "WalkSpeed", false)
-local noclipStatus = statusRow(overview, "Noclip", false)
-local vehicleStatus = statusRow(overview, "Vehicle Speed", false)
-
-for _, btn in ipairs({
-    flyStatus,
-    speedStatus,
-    noclipStatus,
-    vehicleStatus,
-}) do
-    btn.Active = false
-end
-
--- MOVEMENT
-
-local movement = createPage("Movement")
-
-local flySection = section(movement, "Fly Settings")
-label(flySection, "Fly movement configuration",
-    UDim2.new(1, 0, 0, 24),
-    UDim2.new(),
-    11,
-    colors.muted
-)
-
-local flyToggle = statusRow(flySection, "Fly Status", false)
-local flyValue = numberRow(
-    flySection,
-    "Fly Speed",
-    state.flySpeed,
-    function(v)
-        state.flySpeed = math.clamp(v, 1, 100)
-        return state.flySpeed
-    end
-)
-
-local walkSection = section(movement, "WalkSpeed Settings")
-local walkToggle = statusRow(walkSection, "WalkSpeed Status", false)
-
-numberRow(
-    walkSection,
-    "WalkSpeed",
-    state.walkSpeed,
-    function(v)
-        state.walkSpeed = math.clamp(v, 1, 200)
-        return state.walkSpeed
-    end
-)
-
--- CHARACTER
-
-local character = createPage("Character")
-
-local charSection = section(character, "Character Settings")
-local noclipToggle = statusRow(charSection, "Noclip Status", false)
-
-label(charSection,
-    "Connect this setting to your own game's server-authorized character controller.",
-    UDim2.new(1, 0, 0, 45),
-    UDim2.new(),
-    10,
-    colors.muted
-)
-
--- VEHICLE
-
-local vehicle = createPage("Vehicle")
-
-local vehicleSection = section(vehicle, "Vehicle Configuration")
-local vehicleToggle = statusRow(vehicleSection, "Vehicle Speed", false)
-
-numberRow(
-    vehicleSection,
-    "Vehicle Speed",
-    state.vehicleSpeed,
-    function(v)
-        state.vehicleSpeed = math.max(1, v)
-        return state.vehicleSpeed
-    end
-)
-
-label(vehicleSection,
-    "Requires an authorized vehicle controller in your game.",
-    UDim2.new(1, 0, 0, 30),
-    UDim2.new(),
-    10,
-    colors.muted
-)
-
--- SETTINGS
-
-local settings = createPage("Settings")
-
-local guiSection = section(settings, "Interface Settings")
-
-local minimizeInfo = label(
-    guiSection,
-    "Use the top-right button to minimize this window.",
-    UDim2.new(1, 0, 0, 30),
-    UDim2.new(),
-    11,
-    colors.muted
-)
-
-local controlSection = section(settings, "Keyboard Controls")
-
-label(controlSection, "F  -  Fly toggle (controller integration)",
-    UDim2.new(1, 0, 0, 25),
-    UDim2.new(),
-    11,
-    colors.muted
-)
-
-label(controlSection, "N  -  Noclip toggle (controller integration)",
-    UDim2.new(1, 0, 0, 25),
-    UDim2.new(),
-    11,
-    colors.muted
-)
-
--- SAFE STATE DISPLAY
-
-local function updateStatus()
-    local values = {
-        {flyStatus, state.fly},
-        {speedStatus, state.speed},
-        {noclipStatus, state.noclip},
-        {vehicleStatus, state.vehicle},
-        {flyToggle, state.fly},
-        {walkToggle, state.speed},
-        {noclipToggle, state.noclip},
-        {vehicleToggle, state.vehicle},
-    }
-
-    for _, item in ipairs(values) do
-        item[1].Text = item[2] and "ON" or "OFF"
-        item[1].BackgroundColor3 =
-            item[2] and colors.success or colors.button
-    end
-end
-
--- Drag window
-
-do
-    local dragging = false
-    local dragStart
-    local startPos
-
-    header.InputBegan:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1 then
-            dragging = true
-            dragStart = input.Position
-            startPos = main.Position
-        end
-    end)
-
-    UserInputService.InputChanged:Connect(function(input)
-        if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
-            local delta = input.Position - dragStart
-
-            main.Position = UDim2.new(
-                startPos.X.Scale,
-                startPos.X.Offset + delta.X,
-                startPos.Y.Scale,
-                startPos.Y.Offset + delta.Y
-            )
-        end
-    end)
-
-    UserInputService.InputEnded:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1 then
-            dragging = false
-        end
-    end)
-end
-
--- Minimize
-
-local minimized = false
-
-minimize.MouseButton1Click:Connect(function()
-    minimized = not minimized
-
-    sidebar.Visible = not minimized
-    content.Visible = not minimized
-
-    main.Size = minimized
-        and UDim2.fromOffset(650, 48)
-        or UDim2.fromOffset(650, 440)
-
-    minimize.Text = minimized and "+" or "—"
+-- === FRAME UTAMA ===
+local mainFrame = Instance.new("Frame")
+mainFrame.Size = UDim2.new(0, 210, 0, 415)
+mainFrame.Position = UDim2.new(0, 20, 0.5, -207)
+mainFrame.BackgroundColor3 = Color3.fromRGB(24, 24, 28)
+mainFrame.BorderSizePixel = 0
+mainFrame.Active = true
+mainFrame.ClipsDescendants = true
+mainFrame.Parent = gui
+addCorner(mainFrame, 10)
+addStroke(mainFrame, Color3.fromRGB(55, 55, 65), 1.5)
+
+local header = Instance.new("Frame")
+header.Size = UDim2.new(1, 0, 0, 32)
+header.BackgroundColor3 = Color3.fromRGB(32, 32, 38)
+header.BorderSizePixel = 0
+header.Parent = mainFrame
+
+makeLabel(header, UDim2.new(1, -40, 1, 0), UDim2.new(0, 12, 0, 0), "FLY & SPEED MENU", 12, Color3.fromRGB(235, 235, 240)).Font = Enum.Font.GothamBold
+local minBtn = makeButton(header, UDim2.new(0, 26, 0, 22), UDim2.new(1, -30, 0, 5), "−", 14)
+
+local content = Instance.new("Frame")
+content.Size = UDim2.new(1, -20, 1, -42)
+content.Position = UDim2.new(0, 10, 0, 38)
+content.BackgroundTransparency = 1
+content.Parent = mainFrame
+
+-- === TOMBOL MINIMIZE ===
+minBtn.MouseButton1Click:Connect(function()
+	state.minimized = not state.minimized
+	mainFrame.Size = state.minimized and UDim2.new(0, 210, 0, 32) or UDim2.new(0, 210, 0, 415)
+	minBtn.Text = state.minimized and "+" or "−"
 end)
 
--- Close and cleanup
+-- === DRAG ===
+do
+	local dragging = false
+	local dragStart, startPos
 
-local function cleanup()
-    state.fly = false
-    state.speed = false
-    state.noclip = false
-    state.vehicle = false
+	header.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = true
+			dragStart = input.Position
+			startPos = mainFrame.Position
+		end
+	end)
 
-    gui:Destroy()
+	UserInputService.InputChanged:Connect(function(input)
+		if not dragging then return end
+		if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+			local delta = input.Position - dragStart
+			mainFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+		end
+	end)
+
+	UserInputService.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = false
+		end
+	end)
 end
 
-close.MouseButton1Click:Connect(cleanup)
+-- === BAGIAN 1: FLY ===
+local flyButton = makeButton(content, UDim2.new(1, 0, 0, 34), UDim2.new(0, 0, 0, 2), "FLY: OFF  [F]", 13)
+makeLabel(content, UDim2.new(1, 0, 0, 14), UDim2.new(0, 0, 0, 38), "E = Naik  |  Q = Turun", 10, Color3.fromRGB(140, 140, 155), Enum.TextXAlignment.Center)
+makeLabel(content, UDim2.new(1, 0, 0, 16), UDim2.new(0, 0, 0, 56), "Fly Speed (1 - 100)", 11)
 
--- Initial page
+local flyMinus = makeButton(content, UDim2.new(0, 34, 0, 26), UDim2.new(0, 0, 0, 74), "-", 15)
+local flyBox = makeBox(content, UDim2.new(1, -78, 0, 26), UDim2.new(0, 39, 0, 74), tostring(state.flySpeed))
+local flyPlus = makeButton(content, UDim2.new(0, 34, 0, 26), UDim2.new(1, -34, 0, 74), "+", 15)
 
-showPage("Dashboard")
-updateStatus()
+local function setFlySpeed(v)
+	state.flySpeed = math.clamp(math.floor(v), 1, 100)
+	flyBox.Text = tostring(state.flySpeed)
+end
 
-print("Modern Dark Sidebar GUI loaded successfully!")
+flyMinus.MouseButton1Click:Connect(function() setFlySpeed(state.flySpeed - 5) end)
+flyPlus.MouseButton1Click:Connect(function() setFlySpeed(state.flySpeed + 5) end)
+flyBox.FocusLost:Connect(function()
+	local n = tonumber(flyBox.Text)
+	setFlySpeed(n or state.flySpeed)
+end)
+
+local function stopFlying()
+	state.flying = false
+	flyButton.Text = "FLY: OFF  [F]"
+	flyButton.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
+	if conns.fly then conns.fly:Disconnect(); conns.fly = nil end
+	if bodyVelocity then bodyVelocity:Destroy(); bodyVelocity = nil end
+	if bodyGyro then bodyGyro:Destroy(); bodyGyro = nil end
+end
+
+local function getFlyTarget()
+	local char = player.Character
+	if not char then return nil end
+
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	local seat = hum and hum.SeatPart
+
+	if seat then
+		-- Pakai root part kendaraan agar satu kendaraan penuh ikut terbang
+		return seat.AssemblyRootPart or seat
+	end
+
+	return char:FindFirstChild("HumanoidRootPart")
+end
+
+local function startFlying()
+	local target = getFlyTarget()
+	if not target then return end
+
+	state.flying = true
+	flyButton.Text = "FLY: ON  [F]"
+	flyButton.BackgroundColor3 = Color3.fromRGB(0, 170, 95)
+
+	bodyVelocity = Instance.new("BodyVelocity")
+	bodyVelocity.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+	bodyVelocity.Parent = target
+
+	bodyGyro = Instance.new("BodyGyro")
+	bodyGyro.MaxTorque = Vector3.new(math.huge, math.huge, math.huge)
+	bodyGyro.P = 9000
+	bodyGyro.Parent = target
+
+	conns.fly = RunService.RenderStepped:Connect(function()
+		if not state.flying then
+			stopFlying()
+			return
+		end
+
+		local currentTarget = getFlyTarget()
+		if not currentTarget or not currentTarget.Parent then
+			stopFlying()
+			return
+		end
+
+		-- Kalau naik/turun kendaraan saat Fly sedang ON, pindahkan kontrol ke target baru
+		if bodyVelocity.Parent ~= currentTarget then
+			bodyVelocity.Parent = currentTarget
+			bodyGyro.Parent = currentTarget
+		end
+
+		local cam = workspace.CurrentCamera
+		local dir = Vector3.zero
+		if UserInputService:IsKeyDown(Enum.KeyCode.W) then dir += cam.CFrame.LookVector end
+		if UserInputService:IsKeyDown(Enum.KeyCode.S) then dir -= cam.CFrame.LookVector end
+		if UserInputService:IsKeyDown(Enum.KeyCode.A) then dir -= cam.CFrame.RightVector end
+		if UserInputService:IsKeyDown(Enum.KeyCode.D) then dir += cam.CFrame.RightVector end
+		if UserInputService:IsKeyDown(Enum.KeyCode.E) then dir += Vector3.yAxis end
+		if UserInputService:IsKeyDown(Enum.KeyCode.Q) then dir -= Vector3.yAxis end
+
+		bodyVelocity.Velocity = dir.Magnitude > 0 and (dir.Unit * state.flySpeed * 100) or Vector3.zero
+		bodyGyro.CFrame = cam.CFrame
+	end)
+end
+
+local function toggleFly()
+	if state.flying then stopFlying() else startFlying() end
+end
+
+flyButton.MouseButton1Click:Connect(toggleFly)
+
+makeDivider(content, 112)
+
+-- === BAGIAN 2: WALKSPEED ===
+local speedBtn = makeButton(content, UDim2.new(1, 0, 0, 34), UDim2.new(0, 0, 0, 124), "SPEED: OFF", 13)
+makeLabel(content, UDim2.new(1, 0, 0, 16), UDim2.new(0, 0, 0, 164), "WalkSpeed (1 - 200)", 11)
+
+local walkMinus = makeButton(content, UDim2.new(0, 34, 0, 26), UDim2.new(0, 0, 0, 182), "-", 15)
+local walkBox = makeBox(content, UDim2.new(1, -78, 0, 26), UDim2.new(0, 39, 0, 182), tostring(state.walkSpeed))
+local walkPlus = makeButton(content, UDim2.new(0, 34, 0, 26), UDim2.new(1, -34, 0, 182), "+", 15)
+
+local function applyWalkSpeed()
+	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if hum then
+		hum.WalkSpeed = state.walkSpeedEnabled and state.walkSpeed or state.defaultWalkSpeed
+	end
+end
+
+local function startSpeedLoop()
+	if conns.speed then conns.speed:Disconnect() end
+	conns.speed = RunService.Heartbeat:Connect(function()
+		if not state.walkSpeedEnabled then return end
+		local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		if hum and hum.WalkSpeed ~= state.walkSpeed then
+			hum.WalkSpeed = state.walkSpeed
+		end
+	end)
+end
+
+local function setWalkSpeed(v)
+	state.walkSpeed = math.clamp(math.floor(v), 1, 200)
+	walkBox.Text = tostring(state.walkSpeed)
+	if state.walkSpeedEnabled then applyWalkSpeed() end
+end
+
+walkMinus.MouseButton1Click:Connect(function() setWalkSpeed(state.walkSpeed - 5) end)
+walkPlus.MouseButton1Click:Connect(function() setWalkSpeed(state.walkSpeed + 5) end)
+walkBox.FocusLost:Connect(function()
+	local n = tonumber(walkBox.Text)
+	setWalkSpeed(n or state.walkSpeed)
+end)
+
+speedBtn.MouseButton1Click:Connect(function()
+	state.walkSpeedEnabled = not state.walkSpeedEnabled
+	if state.walkSpeedEnabled then
+		speedBtn.Text = "SPEED: ON"
+		speedBtn.BackgroundColor3 = Color3.fromRGB(0, 130, 215)
+		startSpeedLoop()
+	else
+		speedBtn.Text = "SPEED: OFF"
+		speedBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
+		if conns.speed then conns.speed:Disconnect(); conns.speed = nil end
+	end
+	applyWalkSpeed()
+end)
+
+makeDivider(content, 218)
+
+-- === BAGIAN 3: NOCLIP ===
+local noclipBtn = makeButton(content, UDim2.new(1, 0, 0, 34), UDim2.new(0, 0, 0, 228), "NOCLIP: OFF  [N]", 13)
+
+local function setCollide(val)
+	local char = player.Character
+	if not char then return end
+	for _, p in ipairs(char:GetDescendants()) do
+		if p:IsA("BasePart") then p.CanCollide = val end
+	end
+end
+
+local function startNoclip()
+	if conns.noclip then conns.noclip:Disconnect() end
+	conns.noclip = RunService.Stepped:Connect(function()
+		if state.noclipEnabled then setCollide(false) end
+	end)
+end
+
+local function toggleNoclip()
+	state.noclipEnabled = not state.noclipEnabled
+	if state.noclipEnabled then
+		noclipBtn.Text = "NOCLIP: ON  [N]"
+		noclipBtn.BackgroundColor3 = Color3.fromRGB(190, 90, 255)
+		startNoclip()
+	else
+		noclipBtn.Text = "NOCLIP: OFF  [N]"
+		noclipBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
+		if conns.noclip then conns.noclip:Disconnect(); conns.noclip = nil end
+		setCollide(true)
+	end
+end
+
+noclipBtn.MouseButton1Click:Connect(toggleNoclip)
+
+makeDivider(content, 272)
+
+-- === BAGIAN 4: VEHICLE SPEED ===
+local vehBtn = makeButton(content, UDim2.new(1, 0, 0, 34), UDim2.new(0, 0, 0, 282), "VEHICLE SPEED: OFF", 12)
+makeLabel(content, UDim2.new(1, 0, 0, 16), UDim2.new(0, 0, 0, 322), "Vehicle Speed (Min 1)", 11)
+
+local vehMinus = makeButton(content, UDim2.new(0, 34, 0, 26), UDim2.new(0, 0, 0, 340), "-", 15)
+local vehBox = makeBox(content, UDim2.new(1, -78, 0, 26), UDim2.new(0, 39, 0, 340), tostring(state.vehicleSpeed))
+local vehPlus = makeButton(content, UDim2.new(0, 34, 0, 26), UDim2.new(1, -34, 0, 340), "+", 15)
+
+local function applyVehicleSpeed()
+	pcall(function()
+		local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		local seat = hum and hum.SeatPart
+		if not seat then return end
+
+		if seat:IsA("VehicleSeat") then
+			seat.MaxSpeed = state.vehicleSpeed
+			seat.Torque = state.vehicleSpeed * 20
+		end
+
+		if UserInputService:IsKeyDown(Enum.KeyCode.W) or UserInputService:IsKeyDown(Enum.KeyCode.Up) then
+			local look = seat.CFrame.LookVector
+			local currentVel = seat.AssemblyLinearVelocity
+			seat.AssemblyLinearVelocity = Vector3.new(
+				look.X * state.vehicleSpeed,
+				currentVel.Y,
+				look.Z * state.vehicleSpeed
+			)
+		end
+	end)
+end
+
+local function startVehicleLoop()
+	if conns.veh then conns.veh:Disconnect() end
+	conns.veh = RunService.Heartbeat:Connect(function()
+		if state.vehicleSpeedEnabled then applyVehicleSpeed() end
+	end)
+end
+
+local function setVehicleSpeed(v)
+	state.vehicleSpeed = math.max(1, math.floor(v))
+	vehBox.Text = tostring(state.vehicleSpeed)
+	if state.vehicleSpeedEnabled then applyVehicleSpeed() end
+end
+
+vehMinus.MouseButton1Click:Connect(function() setVehicleSpeed(state.vehicleSpeed - 10) end)
+vehPlus.MouseButton1Click:Connect(function() setVehicleSpeed(state.vehicleSpeed + 10) end)
+vehBox.FocusLost:Connect(function()
+	local n = tonumber(vehBox.Text)
+	setVehicleSpeed(n or state.vehicleSpeed)
+end)
+
+vehBtn.MouseButton1Click:Connect(function()
+	state.vehicleSpeedEnabled = not state.vehicleSpeedEnabled
+	if state.vehicleSpeedEnabled then
+		vehBtn.Text = "VEHICLE SPEED: ON"
+		vehBtn.BackgroundColor3 = Color3.fromRGB(255, 140, 0)
+		startVehicleLoop()
+		applyVehicleSpeed()
+	else
+		vehBtn.Text = "VEHICLE SPEED: OFF"
+		vehBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
+		if conns.veh then conns.veh:Disconnect(); conns.veh = nil end
+	end
+end)
+
+-- === HOTKEY & RESPAWN ===
+UserInputService.InputBegan:Connect(function(input, gp)
+	if gp then return end
+	if input.KeyCode == Enum.KeyCode.F then
+		toggleFly()
+	elseif input.KeyCode == Enum.KeyCode.N then
+		toggleNoclip()
+	end
+end)
+
+player.CharacterAdded:Connect(function(char)
+	stopFlying()
+	char:WaitForChild("Humanoid")
+	if state.walkSpeedEnabled then
+		applyWalkSpeed()
+		startSpeedLoop()
+	end
+	if state.noclipEnabled then
+		startNoclip()
+	end
+	if state.vehicleSpeedEnabled then
+		startVehicleLoop()
+	end
+end)
