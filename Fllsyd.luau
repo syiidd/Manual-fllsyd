@@ -4,8 +4,15 @@ local UserInputService = game:GetService("UserInputService")
 
 local player = Players.LocalPlayer
 
--- Load GUI dari file terpisah
-local UI = loadstring(game:HttpGet("https://raw.githubusercontent.com/syiidd/Manual-fllsyd/main/ui.luau?v=" .. os.time()))()
+local uiUrl = "https://raw.githubusercontent.com/syiidd/Manual-fllsyd/main/ui.luau?v=" .. os.time() .. math.random(1, 9999)
+local ok, UI = pcall(function()
+	return loadstring(game:HttpGet(uiUrl))()
+end)
+
+if not ok or type(UI) ~= "table" then
+	warn("Gagal memuat ui.luau:", UI)
+	return
+end
 
 local state = {
 	flying = false,
@@ -46,7 +53,7 @@ end
 local function stopFlying()
 	state.flying = false
 	UI.flyBtn.Text = "FLY: OFF  [F]"
-	UI.flyBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
+	UI.flyBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 58)
 	if conns.fly then conns.fly:Disconnect(); conns.fly = nil end
 	if bodyVelocity then bodyVelocity:Destroy(); bodyVelocity = nil end
 	if bodyGyro then bodyGyro:Destroy(); bodyGyro = nil end
@@ -138,7 +145,7 @@ UI.speedBtn.MouseButton1Click:Connect(function()
 		startSpeedLoop()
 	else
 		UI.speedBtn.Text = "SPEED: OFF"
-		UI.speedBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
+		UI.speedBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 58)
 		if conns.speed then conns.speed:Disconnect(); conns.speed = nil end
 	end
 	applyWalkSpeed()
@@ -168,7 +175,7 @@ local function toggleNoclip()
 		startNoclip()
 	else
 		UI.noclipBtn.Text = "NOCLIP: OFF  [N]"
-		UI.noclipBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
+		UI.noclipBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 58)
 		if conns.noclip then conns.noclip:Disconnect(); conns.noclip = nil end
 		setCollide(true)
 	end
@@ -239,7 +246,7 @@ UI.vehBtn.MouseButton1Click:Connect(function()
 		applyVehicleSpeed(0.016)
 	else
 		UI.vehBtn.Text = "VEHICLE SPEED: OFF"
-		UI.vehBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
+		UI.vehBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 58)
 		state.currentVehSpeed = 0
 		if conns.veh then conns.veh:Disconnect(); conns.veh = nil end
 	end
@@ -342,14 +349,14 @@ local function stopFollow()
 	state.following = false
 	state.followTarget = nil
 	UI.followBtn.Text = "FOLLOW: OFF"
-	UI.followBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
+	UI.followBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 58)
 	if conns.follow then conns.follow:Disconnect(); conns.follow = nil end
 end
 
 local function startFollow()
 	local targetPlr = findPlayer(UI.tpBox.Text)
 	if not targetPlr then
-		flashBtn(UI.followBtn, "404", Color3.fromRGB(180, 60, 60), "FOLLOW: OFF", Color3.fromRGB(45, 45, 55))
+		flashBtn(UI.followBtn, "404", Color3.fromRGB(180, 60, 60), "FOLLOW: OFF", Color3.fromRGB(45, 45, 58))
 		return
 	end
 
@@ -392,6 +399,7 @@ end)
 
 player.CharacterAdded:Connect(function(char)
 	stopFlying()
+	stopFollow()
 	char:WaitForChild("Humanoid")
 	if state.walkSpeedEnabled then
 		applyWalkSpeed()
