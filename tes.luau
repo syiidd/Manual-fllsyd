@@ -74,12 +74,14 @@ local function makeLabel(parent, size, pos, text, textSize, color, align)
 	return lbl
 end
 
-local function makeBox(parent, size, pos, text)
+local function makeBox(parent, size, pos, text, placeholder)
 	local box = Instance.new("TextBox")
 	box.Size = size
 	box.Position = pos
 	box.BackgroundColor3 = Color3.fromRGB(35, 35, 42)
 	box.TextColor3 = Color3.fromRGB(255, 255, 255)
+	box.PlaceholderColor3 = Color3.fromRGB(120, 120, 135)
+	box.PlaceholderText = placeholder or ""
 	box.Font = Enum.Font.GothamBold
 	box.TextSize = 13
 	box.Text = text
@@ -100,10 +102,10 @@ local function makeDivider(parent, yPos)
 	d.Parent = parent
 end
 
--- === FRAME UTAMA ===
+-- === FRAME UTAMA (tinggi ditambah untuk menu Teleport) ===
 local mainFrame = Instance.new("Frame")
-mainFrame.Size = UDim2.new(0, 210, 0, 415)
-mainFrame.Position = UDim2.new(0, 20, 0.5, -207)
+mainFrame.Size = UDim2.new(0, 210, 0, 485)
+mainFrame.Position = UDim2.new(0, 20, 0.5, -242)
 mainFrame.BackgroundColor3 = Color3.fromRGB(24, 24, 28)
 mainFrame.BorderSizePixel = 0
 mainFrame.Active = true
@@ -130,7 +132,7 @@ content.Parent = mainFrame
 -- === TOMBOL MINIMIZE ===
 minBtn.MouseButton1Click:Connect(function()
 	state.minimized = not state.minimized
-	mainFrame.Size = state.minimized and UDim2.new(0, 210, 0, 32) or UDim2.new(0, 210, 0, 415)
+	mainFrame.Size = state.minimized and UDim2.new(0, 210, 0, 32) or UDim2.new(0, 210, 0, 485)
 	minBtn.Text = state.minimized and "+" or "−"
 end)
 
@@ -434,6 +436,67 @@ vehBtn.MouseButton1Click:Connect(function()
 		if conns.veh then conns.veh:Disconnect(); conns.veh = nil end
 	end
 end)
+
+makeDivider(content, 378)
+
+-- === BAGIAN 5: TELEPORT KE PEMAIN ===
+do
+	makeLabel(content, UDim2.new(1, 0, 0, 16), UDim2.new(0, 0, 0, 386), "Teleport to Player", 11)
+
+	local tpBox = makeBox(content, UDim2.new(1, -56, 0, 28), UDim2.new(0, 0, 0, 405), "", "Nama pemain...")
+	tpBox.TextSize = 11
+	local tpBtn = makeButton(content, UDim2.new(0, 50, 0, 28), UDim2.new(1, -50, 0, 405), "TP", 12, Color3.fromRGB(0, 140, 110))
+
+	local function findPlayer(query)
+		query = query:lower()
+		if query == "" then return nil end
+
+		for _, plr in ipairs(Players:GetPlayers()) do
+			if plr ~= player then
+				if plr.Name:lower():sub(1, #query) == query or plr.DisplayName:lower():sub(1, #query) == query then
+					return plr
+				end
+			end
+		end
+		return nil
+	end
+
+	local function teleportToPlayer()
+		local targetPlr = findPlayer(tpBox.Text)
+		if not targetPlr or not targetPlr.Character then
+			tpBtn.Text = "NO!"
+			tpBtn.BackgroundColor3 = Color3.fromRGB(180, 60, 60)
+			task.delay(1, function()
+				tpBtn.Text = "TP"
+				tpBtn.BackgroundColor3 = Color3.fromRGB(0, 140, 110)
+			end)
+			return
+		end
+
+		local targetRoot = targetPlr.Character:FindFirstChild("HumanoidRootPart")
+		local myTarget = getFlyTarget()
+		if not targetRoot or not myTarget then return end
+
+		pcall(function()
+			-- Pindahkan karakter atau kendaraan ke dekat pemain target
+			myTarget.CFrame = targetRoot.CFrame * CFrame.new(0, 3, -4)
+		end)
+
+		tpBtn.Text = "OK!"
+		tpBtn.BackgroundColor3 = Color3.fromRGB(0, 170, 95)
+		task.delay(0.8, function()
+			tpBtn.Text = "TP"
+			tpBtn.BackgroundColor3 = Color3.fromRGB(0, 140, 110)
+		end)
+	end
+
+	tpBtn.MouseButton1Click:Connect(teleportToPlayer)
+	tpBox.FocusLost:Connect(function(enterPressed)
+		if enterPressed then
+			teleportToPlayer()
+		end
+	end)
+end
 
 -- === HOTKEY & RESPAWN ===
 UserInputService.InputBegan:Connect(function(input, gp)
