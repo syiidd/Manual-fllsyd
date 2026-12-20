@@ -13,6 +13,8 @@ local state = {
 	noclipEnabled = false,
 	vehicleSpeedEnabled = false,
 	vehicleSpeed = 100,
+	currentVehSpeed = 0,
+	accelTime = 1.5, -- Durasi akselerasi dari 0 ke target (detik)
 	minimized = false,
 }
 
@@ -160,7 +162,7 @@ do
 	end)
 end
 
--- === BAGIAN 1: FLY ===
+-- === BAGIAN 1: FLY (BISA BAWA KENDARAAN) ===
 local flyButton = makeButton(content, UDim2.new(1, 0, 0, 34), UDim2.new(0, 0, 0, 2), "FLY: OFF  [F]", 13)
 makeLabel(content, UDim2.new(1, 0, 0, 14), UDim2.new(0, 0, 0, 38), "E = Naik  |  Q = Turun", 10, Color3.fromRGB(140, 140, 155), Enum.TextXAlignment.Center)
 makeLabel(content, UDim2.new(1, 0, 0, 16), UDim2.new(0, 0, 0, 56), "Fly Speed (1 - 100)", 11)
@@ -181,15 +183,6 @@ flyBox.FocusLost:Connect(function()
 	setFlySpeed(n or state.flySpeed)
 end)
 
-local function stopFlying()
-	state.flying = false
-	flyButton.Text = "FLY: OFF  [F]"
-	flyButton.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
-	if conns.fly then conns.fly:Disconnect(); conns.fly = nil end
-	if bodyVelocity then bodyVelocity:Destroy(); bodyVelocity = nil end
-	if bodyGyro then bodyGyro:Destroy(); bodyGyro = nil end
-end
-
 local function getFlyTarget()
 	local char = player.Character
 	if not char then return nil end
@@ -198,11 +191,19 @@ local function getFlyTarget()
 	local seat = hum and hum.SeatPart
 
 	if seat then
-		-- Pakai root part kendaraan agar satu kendaraan penuh ikut terbang
 		return seat.AssemblyRootPart or seat
 	end
 
 	return char:FindFirstChild("HumanoidRootPart")
+end
+
+local function stopFlying()
+	state.flying = false
+	flyButton.Text = "FLY: OFF  [F]"
+	flyButton.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
+	if conns.fly then conns.fly:Disconnect(); conns.fly = nil end
+	if bodyVelocity then bodyVelocity:Destroy(); bodyVelocity = nil end
+	if bodyGyro then bodyGyro:Destroy(); bodyGyro = nil end
 end
 
 local function startFlying()
@@ -234,7 +235,6 @@ local function startFlying()
 			return
 		end
 
-		-- Kalau naik/turun kendaraan saat Fly sedang ON, pindahkan kontrol ke target baru
 		if bodyVelocity.Parent ~= currentTarget then
 			bodyVelocity.Parent = currentTarget
 			bodyGyro.Parent = currentTarget
@@ -353,7 +353,7 @@ noclipBtn.MouseButton1Click:Connect(toggleNoclip)
 
 makeDivider(content, 272)
 
--- === BAGIAN 4: VEHICLE SPEED ===
+-- === BAGIAN 4: VEHICLE SPEED (DENGAN AKSELERASI) ===
 local vehBtn = makeButton(content, UDim2.new(1, 0, 0, 34), UDim2.new(0, 0, 0, 282), "VEHICLE SPEED: OFF", 12)
 makeLabel(content, UDim2.new(1, 0, 0, 16), UDim2.new(0, 0, 0, 322), "Vehicle Speed (Min 1)", 11)
 
@@ -361,40 +361,56 @@ local vehMinus = makeButton(content, UDim2.new(0, 34, 0, 26), UDim2.new(0, 0, 0,
 local vehBox = makeBox(content, UDim2.new(1, -78, 0, 26), UDim2.new(0, 39, 0, 340), tostring(state.vehicleSpeed))
 local vehPlus = makeButton(content, UDim2.new(0, 34, 0, 26), UDim2.new(1, -34, 0, 340), "+", 15)
 
-local function applyVehicleSpeed()
+local function applyVehicleSpeed(dt)
 	pcall(function()
 		local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 		local seat = hum and hum.SeatPart
-		if not seat then return end
+		if not seat then
+			state.currentVehSpeed = 0
+			return
+		end
 
 		if seat:IsA("VehicleSeat") then
 			seat.MaxSpeed = state.vehicleSpeed
 			seat.Torque = state.vehicleSpeed * 20
 		end
 
+		local look = seat.CFrame.LookVector
+		local currentVel = seat.AssemblyLinearVelocity
+		local horizSpeed = Vector3.new(currentVel.X, 0, currentVel.Z).Magnitude
+
 		if UserInputService:IsKeyDown(Enum.KeyCode.W) or UserInputService:IsKeyDown(Enum.KeyCode.Up) then
-			local look = seat.CFrame.LookVector
-			local currentVel = seat.AssemblyLinearVelocity
+			if state.currentVehSpeed < horizSpeed then
+				state.currentVehSpeed = horizSpeed
+			end
+
+			local accelRate = state.vehicleSpeed / math.max(0.1, state.accelTime)
+			state.currentVehSpeed = math.min(state.vehicleSpeed, state.currentVehSpeed + accelRate * (dt or 0.016))
+
 			seat.AssemblyLinearVelocity = Vector3.new(
-				look.X * state.vehicleSpeed,
+				look.X * state.currentVehSpeed,
 				currentVel.Y,
-				look.Z * state.vehicleSpeed
+				look.Z * state.currentVehSpeed
 			)
+		else
+			state.currentVehSpeed = horizSpeed
 		end
 	end)
 end
 
 local function startVehicleLoop()
 	if conns.veh then conns.veh:Disconnect() end
-	conns.veh = RunService.Heartbeat:Connect(function()
-		if state.vehicleSpeedEnabled then applyVehicleSpeed() end
+	conns.veh = RunService.Heartbeat:Connect(function(dt)
+		if state.vehicleSpeedEnabled then
+			applyVehicleSpeed(dt)
+		end
 	end)
 end
 
 local function setVehicleSpeed(v)
 	state.vehicleSpeed = math.max(1, math.floor(v))
 	vehBox.Text = tostring(state.vehicleSpeed)
-	if state.vehicleSpeedEnabled then applyVehicleSpeed() end
+	if state.vehicleSpeedEnabled then applyVehicleSpeed(0.016) end
 end
 
 vehMinus.MouseButton1Click:Connect(function() setVehicleSpeed(state.vehicleSpeed - 10) end)
@@ -410,10 +426,11 @@ vehBtn.MouseButton1Click:Connect(function()
 		vehBtn.Text = "VEHICLE SPEED: ON"
 		vehBtn.BackgroundColor3 = Color3.fromRGB(255, 140, 0)
 		startVehicleLoop()
-		applyVehicleSpeed()
+		applyVehicleSpeed(0.016)
 	else
 		vehBtn.Text = "VEHICLE SPEED: OFF"
 		vehBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
+		state.currentVehSpeed = 0
 		if conns.veh then conns.veh:Disconnect(); conns.veh = nil end
 	end
 end)
