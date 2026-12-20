@@ -101,7 +101,7 @@ header.BackgroundColor3 = Color3.fromRGB(26, 26, 34)
 header.BorderSizePixel = 0
 header.Parent = mainFrame
 
-makeLabel(header, UDim2.new(1, -60, 1, 0), UDim2.new(0, 14, 0, 0), "ADMIN PANEL", 12, Color3.fromRGB(240, 240, 250)).Font = Enum.Font.GothamBold
+makeLabel(header, UDim2.new(1, -60, 1, 0), UDim2.new(0, 14, 0, 0), "Create By Fllsyd", 12, Color3.fromRGB(240, 240, 250)).Font = Enum.Font.GothamBold
 local minBtn = makeButton(header, UDim2.new(0, 26, 0, 22), UDim2.new(1, -34, 0, 6), "−", 14, Color3.fromRGB(40, 40, 52))
 
 local sidebar = Instance.new("Frame")
