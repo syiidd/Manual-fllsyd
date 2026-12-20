@@ -4,189 +4,200 @@ local UserInputService = game:GetService("UserInputService")
 
 local player = Players.LocalPlayer
 
-local flying = false
-local speed = 60
-local bodyVelocity
-local bodyGyro
-local flyConnection
+local state = {
+	flying = false,
+	flySpeed = 60,
+	walkSpeedEnabled = false,
+	walkSpeed = 32,
+	defaultWalkSpeed = 16,
+	noclipEnabled = false,
+	vehicleSpeedEnabled = false,
+	vehicleSpeed = 100,
+	minimized = false,
+}
+
+local conns = {}
+local bodyVelocity, bodyGyro
+
+-- Hapus GUI lama jika skrip dijalankan ulang
+local existingGui = player:WaitForChild("PlayerGui"):FindFirstChild("FlyGui")
+if existingGui then
+	existingGui:Destroy()
+end
 
 local gui = Instance.new("ScreenGui")
 gui.Name = "FlyGui"
 gui.ResetOnSpawn = false
 gui.Parent = player:WaitForChild("PlayerGui")
 
--- Frame utama sebagai wadah agar tombol dan menu speed menyatu & bisa digeser bersama
-local mainFrame = Instance.new("Frame")
-mainFrame.Size = UDim2.new(0, 160, 0, 105)
-mainFrame.Position = UDim2.new(0, 20, 0.5, -52)
-mainFrame.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
-mainFrame.Active = true
-mainFrame.Parent = gui
-
-local frameCorner = Instance.new("UICorner")
-frameCorner.CornerRadius = UDim.new(0, 10)
-frameCorner.Parent = mainFrame
-
--- Tombol Fly ON/OFF
-local button = Instance.new("TextButton")
-button.Size = UDim2.new(1, -16, 0, 42)
-button.Position = UDim2.new(0, 8, 0, 8)
-button.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
-button.TextColor3 = Color3.fromRGB(255, 255, 255)
-button.TextSize = 18
-button.Text = "Fly: OFF"
-button.Parent = mainFrame
-
-local corner = Instance.new("UICorner")
-corner.CornerRadius = UDim.new(0, 8)
-corner.Parent = button
-
--- Label Speed
-local speedLabel = Instance.new("TextLabel")
-speedLabel.Size = UDim2.new(1, -16, 0, 18)
-speedLabel.Position = UDim2.new(0, 8, 0, 54)
-speedLabel.BackgroundTransparency = 1
-speedLabel.TextColor3 = Color3.fromRGB(200, 200, 200)
-speedLabel.TextSize = 12
-speedLabel.Text = "Speed (1 - 100):"
-speedLabel.TextXAlignment = Enum.TextXAlignment.Left
-speedLabel.Parent = mainFrame
-
--- Tombol Kurangi Speed (-)
-local minusBtn = Instance.new("TextButton")
-minusBtn.Size = UDim2.new(0, 30, 0, 26)
-minusBtn.Position = UDim2.new(0, 8, 0, 72)
-minusBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
-minusBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-minusBtn.TextSize = 16
-minusBtn.Text = "-"
-minusBtn.Parent = mainFrame
-
-local minusCorner = Instance.new("UICorner")
-minusCorner.CornerRadius = UDim.new(0, 6)
-minusCorner.Parent = minusBtn
-
--- Kotak Input Speed (1 - 100)
-local speedBox = Instance.new("TextBox")
-speedBox.Size = UDim2.new(1, -84, 0, 26)
-speedBox.Position = UDim2.new(0, 42, 0, 72)
-speedBox.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
-speedBox.TextColor3 = Color3.fromRGB(255, 255, 255)
-speedBox.TextSize = 14
-speedBox.Text = tostring(speed)
-speedBox.ClearTextOnFocus = false
-speedBox.Parent = mainFrame
-
-local boxCorner = Instance.new("UICorner")
-boxCorner.CornerRadius = UDim.new(0, 6)
-boxCorner.Parent = speedBox
-
--- Tombol Tambah Speed (+)
-local plusBtn = Instance.new("TextButton")
-plusBtn.Size = UDim2.new(0, 30, 0, 26)
-plusBtn.Position = UDim2.new(1, -38, 0, 72)
-plusBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
-plusBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-plusBtn.TextSize = 16
-plusBtn.Text = "+"
-plusBtn.Parent = mainFrame
-
-local plusCorner = Instance.new("UICorner")
-plusCorner.CornerRadius = UDim.new(0, 6)
-plusCorner.Parent = plusBtn
-
--- Fungsi untuk membatasi nilai speed 1 - 100
-local function setSpeed(newSpeed)
-	local clamped = math.clamp(math.floor(newSpeed), 1, 100)
-	speed = clamped
-	speedBox.Text = tostring(speed)
+local function addCorner(parent, radius)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, radius)
+	c.Parent = parent
 end
 
-minusBtn.MouseButton1Click:Connect(function()
-	setSpeed(speed - 5)
+local function addStroke(parent, color, thickness)
+	local s = Instance.new("UIStroke")
+	s.Color = color
+	s.Thickness = thickness
+	s.Parent = parent
+end
+
+local function makeButton(parent, size, pos, text, textSize, bg)
+	local btn = Instance.new("TextButton")
+	btn.Size = size
+	btn.Position = pos
+	btn.BackgroundColor3 = bg or Color3.fromRGB(45, 45, 55)
+	btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+	btn.Font = Enum.Font.GothamBold
+	btn.TextSize = textSize or 13
+	btn.Text = text
+	btn.BorderSizePixel = 0
+	btn.Parent = parent
+	addCorner(btn, 7)
+	return btn
+end
+
+local function makeLabel(parent, size, pos, text, textSize, color, align)
+	local lbl = Instance.new("TextLabel")
+	lbl.Size = size
+	lbl.Position = pos
+	lbl.BackgroundTransparency = 1
+	lbl.TextColor3 = color or Color3.fromRGB(180, 180, 190)
+	lbl.Font = Enum.Font.Gotham
+	lbl.TextSize = textSize or 11
+	lbl.Text = text
+	lbl.TextXAlignment = align or Enum.TextXAlignment.Left
+	lbl.Parent = parent
+	return lbl
+end
+
+local function makeBox(parent, size, pos, text)
+	local box = Instance.new("TextBox")
+	box.Size = size
+	box.Position = pos
+	box.BackgroundColor3 = Color3.fromRGB(35, 35, 42)
+	box.TextColor3 = Color3.fromRGB(255, 255, 255)
+	box.Font = Enum.Font.GothamBold
+	box.TextSize = 13
+	box.Text = text
+	box.ClearTextOnFocus = false
+	box.BorderSizePixel = 0
+	box.Parent = parent
+	addCorner(box, 6)
+	addStroke(box, Color3.fromRGB(60, 60, 72), 1)
+	return box
+end
+
+local function makeDivider(parent, yPos)
+	local d = Instance.new("Frame")
+	d.Size = UDim2.new(1, 0, 0, 1)
+	d.Position = UDim2.new(0, 0, 0, yPos)
+	d.BackgroundColor3 = Color3.fromRGB(50, 50, 60)
+	d.BorderSizePixel = 0
+	d.Parent = parent
+end
+
+-- === FRAME UTAMA ===
+local mainFrame = Instance.new("Frame")
+mainFrame.Size = UDim2.new(0, 210, 0, 415)
+mainFrame.Position = UDim2.new(0, 20, 0.5, -207)
+mainFrame.BackgroundColor3 = Color3.fromRGB(24, 24, 28)
+mainFrame.BorderSizePixel = 0
+mainFrame.Active = true
+mainFrame.ClipsDescendants = true
+mainFrame.Parent = gui
+addCorner(mainFrame, 10)
+addStroke(mainFrame, Color3.fromRGB(55, 55, 65), 1.5)
+
+local header = Instance.new("Frame")
+header.Size = UDim2.new(1, 0, 0, 32)
+header.BackgroundColor3 = Color3.fromRGB(32, 32, 38)
+header.BorderSizePixel = 0
+header.Parent = mainFrame
+
+makeLabel(header, UDim2.new(1, -40, 1, 0), UDim2.new(0, 12, 0, 0), "FLY & SPEED MENU", 12, Color3.fromRGB(235, 235, 240)).Font = Enum.Font.GothamBold
+local minBtn = makeButton(header, UDim2.new(0, 26, 0, 22), UDim2.new(1, -30, 0, 5), "−", 14)
+
+local content = Instance.new("Frame")
+content.Size = UDim2.new(1, -20, 1, -42)
+content.Position = UDim2.new(0, 10, 0, 38)
+content.BackgroundTransparency = 1
+content.Parent = mainFrame
+
+-- === TOMBOL MINIMIZE ===
+minBtn.MouseButton1Click:Connect(function()
+	state.minimized = not state.minimized
+	mainFrame.Size = state.minimized and UDim2.new(0, 210, 0, 32) or UDim2.new(0, 210, 0, 415)
+	minBtn.Text = state.minimized and "+" or "−"
 end)
 
-plusBtn.MouseButton1Click:Connect(function()
-	setSpeed(speed + 5)
-end)
+-- === DRAG ===
+do
+	local dragging = false
+	local dragStart, startPos
 
-speedBox.FocusLost:Connect(function()
-	local num = tonumber(speedBox.Text)
-	if num then
-		setSpeed(num)
-	else
-		speedBox.Text = tostring(speed)
-	end
-end)
+	header.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = true
+			dragStart = input.Position
+			startPos = mainFrame.Position
+		end
+	end)
 
--- Logika Drag (Geser Frame Utama)
-local dragging = false
-local dragStart
-local startPosition
+	UserInputService.InputChanged:Connect(function(input)
+		if not dragging then return end
+		if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+			local delta = input.Position - dragStart
+			mainFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+		end
+	end)
 
-mainFrame.InputBegan:Connect(function(input)
-	if input.UserInputType == Enum.UserInputType.MouseButton1
-		or input.UserInputType == Enum.UserInputType.Touch then
-		dragging = true
-		dragStart = input.Position
-		startPosition = mainFrame.Position
-	end
-end)
+	UserInputService.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = false
+		end
+	end)
+end
 
-UserInputService.InputChanged:Connect(function(input)
-	if not dragging then return end
+-- === BAGIAN 1: FLY ===
+local flyButton = makeButton(content, UDim2.new(1, 0, 0, 34), UDim2.new(0, 0, 0, 2), "FLY: OFF  [F]", 13)
+makeLabel(content, UDim2.new(1, 0, 0, 14), UDim2.new(0, 0, 0, 38), "E = Naik  |  Q = Turun", 10, Color3.fromRGB(140, 140, 155), Enum.TextXAlignment.Center)
+makeLabel(content, UDim2.new(1, 0, 0, 16), UDim2.new(0, 0, 0, 56), "Fly Speed (1 - 100)", 11)
 
-	if input.UserInputType == Enum.UserInputType.MouseMovement
-		or input.UserInputType == Enum.UserInputType.Touch then
-		local delta = input.Position - dragStart
+local flyMinus = makeButton(content, UDim2.new(0, 34, 0, 26), UDim2.new(0, 0, 0, 74), "-", 15)
+local flyBox = makeBox(content, UDim2.new(1, -78, 0, 26), UDim2.new(0, 39, 0, 74), tostring(state.flySpeed))
+local flyPlus = makeButton(content, UDim2.new(0, 34, 0, 26), UDim2.new(1, -34, 0, 74), "+", 15)
 
-		mainFrame.Position = UDim2.new(
-			startPosition.X.Scale,
-			startPosition.X.Offset + delta.X,
-			startPosition.Y.Scale,
-			startPosition.Y.Offset + delta.Y
-		)
-	end
-end)
+local function setFlySpeed(v)
+	state.flySpeed = math.clamp(math.floor(v), 1, 100)
+	flyBox.Text = tostring(state.flySpeed)
+end
 
-UserInputService.InputEnded:Connect(function(input)
-	if input.UserInputType == Enum.UserInputType.MouseButton1
-		or input.UserInputType == Enum.UserInputType.Touch then
-		dragging = false
-	end
+flyMinus.MouseButton1Click:Connect(function() setFlySpeed(state.flySpeed - 5) end)
+flyPlus.MouseButton1Click:Connect(function() setFlySpeed(state.flySpeed + 5) end)
+flyBox.FocusLost:Connect(function()
+	local n = tonumber(flyBox.Text)
+	setFlySpeed(n or state.flySpeed)
 end)
 
 local function stopFlying()
-	flying = false
-	button.Text = "Fly: OFF"
-	button.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
-
-	if flyConnection then
-		flyConnection:Disconnect()
-		flyConnection = nil
-	end
-
-	if bodyVelocity then
-		bodyVelocity:Destroy()
-		bodyVelocity = nil
-	end
-
-	if bodyGyro then
-		bodyGyro:Destroy()
-		bodyGyro = nil
-	end
+	state.flying = false
+	flyButton.Text = "FLY: OFF  [F]"
+	flyButton.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
+	if conns.fly then conns.fly:Disconnect(); conns.fly = nil end
+	if bodyVelocity then bodyVelocity:Destroy(); bodyVelocity = nil end
+	if bodyGyro then bodyGyro:Destroy(); bodyGyro = nil end
 end
 
 local function startFlying()
-	local character = player.Character
-	if not character then return end
-
-	local root = character:FindFirstChild("HumanoidRootPart")
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
 	if not root then return end
 
-	flying = true
-	button.Text = "Fly: ON"
-	button.BackgroundColor3 = Color3.fromRGB(0, 170, 85)
+	state.flying = true
+	flyButton.Text = "FLY: ON  [F]"
+	flyButton.BackgroundColor3 = Color3.fromRGB(0, 170, 95)
 
 	bodyVelocity = Instance.new("BodyVelocity")
 	bodyVelocity.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
@@ -197,66 +208,206 @@ local function startFlying()
 	bodyGyro.P = 9000
 	bodyGyro.Parent = root
 
-	flyConnection = RunService.RenderStepped:Connect(function()
-		if not flying or not root.Parent then
-			stopFlying()
-			return
-		end
-
-		local camera = workspace.CurrentCamera
-		local direction = Vector3.zero
-
-		if UserInputService:IsKeyDown(Enum.KeyCode.W) then
-			direction += camera.CFrame.LookVector
-		end
-
-		if UserInputService:IsKeyDown(Enum.KeyCode.S) then
-			direction -= camera.CFrame.LookVector
-		end
-
-		if UserInputService:IsKeyDown(Enum.KeyCode.A) then
-			direction -= camera.CFrame.RightVector
-		end
-
-		if UserInputService:IsKeyDown(Enum.KeyCode.D) then
-			direction += camera.CFrame.RightVector
-		end
-
-		if UserInputService:IsKeyDown(Enum.KeyCode.Space) then
-			direction += Vector3.yAxis
-		end
-
-		if UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) then
-			direction -= Vector3.yAxis
-		end
-
-		if direction.Magnitude > 0 then
-			direction = direction.Unit * speed * 100
-		end
-
-		bodyVelocity.Velocity = direction
-		bodyGyro.CFrame = camera.CFrame
+	conns.fly = RunService.RenderStepped:Connect(function()
+		if not state.flying or not root.Parent then stopFlying() return end
+		local cam = workspace.CurrentCamera
+		local dir = Vector3.zero
+		if UserInputService:IsKeyDown(Enum.KeyCode.W) then dir += cam.CFrame.LookVector end
+		if UserInputService:IsKeyDown(Enum.KeyCode.S) then dir -= cam.CFrame.LookVector end
+		if UserInputService:IsKeyDown(Enum.KeyCode.A) then dir -= cam.CFrame.RightVector end
+		if UserInputService:IsKeyDown(Enum.KeyCode.D) then dir += cam.CFrame.RightVector end
+		if UserInputService:IsKeyDown(Enum.KeyCode.E) then dir += Vector3.yAxis end
+		if UserInputService:IsKeyDown(Enum.KeyCode.Q) then dir -= Vector3.yAxis end
+		bodyVelocity.Velocity = dir.Magnitude > 0 and (dir.Unit * state.flySpeed * 100) or Vector3.zero
+		bodyGyro.CFrame = cam.CFrame
 	end)
 end
 
 local function toggleFly()
-	if flying then
-		stopFlying()
-	else
-		startFlying()
+	if state.flying then stopFlying() else startFlying() end
+end
+
+flyButton.MouseButton1Click:Connect(toggleFly)
+
+makeDivider(content, 112)
+
+-- === BAGIAN 2: WALKSPEED ===
+local speedBtn = makeButton(content, UDim2.new(1, 0, 0, 34), UDim2.new(0, 0, 0, 124), "SPEED: OFF", 13)
+makeLabel(content, UDim2.new(1, 0, 0, 16), UDim2.new(0, 0, 0, 164), "WalkSpeed (1 - 200)", 11)
+
+local walkMinus = makeButton(content, UDim2.new(0, 34, 0, 26), UDim2.new(0, 0, 0, 182), "-", 15)
+local walkBox = makeBox(content, UDim2.new(1, -78, 0, 26), UDim2.new(0, 39, 0, 182), tostring(state.walkSpeed))
+local walkPlus = makeButton(content, UDim2.new(0, 34, 0, 26), UDim2.new(1, -34, 0, 182), "+", 15)
+
+local function applyWalkSpeed()
+	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if hum then
+		hum.WalkSpeed = state.walkSpeedEnabled and state.walkSpeed or state.defaultWalkSpeed
 	end
 end
 
-UserInputService.InputBegan:Connect(function(input, gameProcessed)
-	if gameProcessed then return end
+local function startSpeedLoop()
+	if conns.speed then conns.speed:Disconnect() end
+	conns.speed = RunService.Heartbeat:Connect(function()
+		if not state.walkSpeedEnabled then return end
+		local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		if hum and hum.WalkSpeed ~= state.walkSpeed then
+			hum.WalkSpeed = state.walkSpeed
+		end
+	end)
+end
 
-	if input.KeyCode == Enum.KeyCode.F then
-		toggleFly()
+local function setWalkSpeed(v)
+	state.walkSpeed = math.clamp(math.floor(v), 1, 200)
+	walkBox.Text = tostring(state.walkSpeed)
+	if state.walkSpeedEnabled then applyWalkSpeed() end
+end
+
+walkMinus.MouseButton1Click:Connect(function() setWalkSpeed(state.walkSpeed - 5) end)
+walkPlus.MouseButton1Click:Connect(function() setWalkSpeed(state.walkSpeed + 5) end)
+walkBox.FocusLost:Connect(function()
+	local n = tonumber(walkBox.Text)
+	setWalkSpeed(n or state.walkSpeed)
+end)
+
+speedBtn.MouseButton1Click:Connect(function()
+	state.walkSpeedEnabled = not state.walkSpeedEnabled
+	if state.walkSpeedEnabled then
+		speedBtn.Text = "SPEED: ON"
+		speedBtn.BackgroundColor3 = Color3.fromRGB(0, 130, 215)
+		startSpeedLoop()
+	else
+		speedBtn.Text = "SPEED: OFF"
+		speedBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
+		if conns.speed then conns.speed:Disconnect(); conns.speed = nil end
+	end
+	applyWalkSpeed()
+end)
+
+makeDivider(content, 218)
+
+-- === BAGIAN 3: NOCLIP ===
+local noclipBtn = makeButton(content, UDim2.new(1, 0, 0, 34), UDim2.new(0, 0, 0, 228), "NOCLIP: OFF  [N]", 13)
+
+local function setCollide(val)
+	local char = player.Character
+	if not char then return end
+	for _, p in ipairs(char:GetDescendants()) do
+		if p:IsA("BasePart") then p.CanCollide = val end
+	end
+end
+
+local function startNoclip()
+	if conns.noclip then conns.noclip:Disconnect() end
+	conns.noclip = RunService.Stepped:Connect(function()
+		if state.noclipEnabled then setCollide(false) end
+	end)
+end
+
+local function toggleNoclip()
+	state.noclipEnabled = not state.noclipEnabled
+	if state.noclipEnabled then
+		noclipBtn.Text = "NOCLIP: ON  [N]"
+		noclipBtn.BackgroundColor3 = Color3.fromRGB(190, 90, 255)
+		startNoclip()
+	else
+		noclipBtn.Text = "NOCLIP: OFF  [N]"
+		noclipBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
+		if conns.noclip then conns.noclip:Disconnect(); conns.noclip = nil end
+		setCollide(true)
+	end
+end
+
+noclipBtn.MouseButton1Click:Connect(toggleNoclip)
+
+makeDivider(content, 272)
+
+-- === BAGIAN 4: VEHICLE SPEED ===
+local vehBtn = makeButton(content, UDim2.new(1, 0, 0, 34), UDim2.new(0, 0, 0, 282), "VEHICLE SPEED: OFF", 12)
+makeLabel(content, UDim2.new(1, 0, 0, 16), UDim2.new(0, 0, 0, 322), "Vehicle Speed (Min 1)", 11)
+
+local vehMinus = makeButton(content, UDim2.new(0, 34, 0, 26), UDim2.new(0, 0, 0, 340), "-", 15)
+local vehBox = makeBox(content, UDim2.new(1, -78, 0, 26), UDim2.new(0, 39, 0, 340), tostring(state.vehicleSpeed))
+local vehPlus = makeButton(content, UDim2.new(0, 34, 0, 26), UDim2.new(1, -34, 0, 340), "+", 15)
+
+local function applyVehicleSpeed()
+	pcall(function()
+		local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		local seat = hum and hum.SeatPart
+		if not seat then return end
+
+		if seat:IsA("VehicleSeat") then
+			seat.MaxSpeed = state.vehicleSpeed
+			seat.Torque = state.vehicleSpeed * 20
+		end
+
+		if UserInputService:IsKeyDown(Enum.KeyCode.W) or UserInputService:IsKeyDown(Enum.KeyCode.Up) then
+			local look = seat.CFrame.LookVector
+			local currentVel = seat.AssemblyLinearVelocity
+			seat.AssemblyLinearVelocity = Vector3.new(
+				look.X * state.vehicleSpeed,
+				currentVel.Y,
+				look.Z * state.vehicleSpeed
+			)
+		end
+	end)
+end
+
+local function startVehicleLoop()
+	if conns.veh then conns.veh:Disconnect() end
+	conns.veh = RunService.Heartbeat:Connect(function()
+		if state.vehicleSpeedEnabled then applyVehicleSpeed() end
+	end)
+end
+
+local function setVehicleSpeed(v)
+	state.vehicleSpeed = math.max(1, math.floor(v))
+	vehBox.Text = tostring(state.vehicleSpeed)
+	if state.vehicleSpeedEnabled then applyVehicleSpeed() end
+end
+
+vehMinus.MouseButton1Click:Connect(function() setVehicleSpeed(state.vehicleSpeed - 10) end)
+vehPlus.MouseButton1Click:Connect(function() setVehicleSpeed(state.vehicleSpeed + 10) end)
+vehBox.FocusLost:Connect(function()
+	local n = tonumber(vehBox.Text)
+	setVehicleSpeed(n or state.vehicleSpeed)
+end)
+
+vehBtn.MouseButton1Click:Connect(function()
+	state.vehicleSpeedEnabled = not state.vehicleSpeedEnabled
+	if state.vehicleSpeedEnabled then
+		vehBtn.Text = "VEHICLE SPEED: ON"
+		vehBtn.BackgroundColor3 = Color3.fromRGB(255, 140, 0)
+		startVehicleLoop()
+		applyVehicleSpeed()
+	else
+		vehBtn.Text = "VEHICLE SPEED: OFF"
+		vehBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
+		if conns.veh then conns.veh:Disconnect(); conns.veh = nil end
 	end
 end)
 
-button.MouseButton1Click:Connect(toggleFly)
+-- === HOTKEY & RESPAWN ===
+UserInputService.InputBegan:Connect(function(input, gp)
+	if gp then return end
+	if input.KeyCode == Enum.KeyCode.F then
+		toggleFly()
+	elseif input.KeyCode == Enum.KeyCode.N then
+		toggleNoclip()
+	end
+end)
 
-player.CharacterAdded:Connect(function()
+player.CharacterAdded:Connect(function(char)
 	stopFlying()
+	char:WaitForChild("Humanoid")
+	if state.walkSpeedEnabled then
+		applyWalkSpeed()
+		startSpeedLoop()
+	end
+	if state.noclipEnabled then
+		startNoclip()
+	end
+	if state.vehicleSpeedEnabled then
+		startVehicleLoop()
+	end
 end)
