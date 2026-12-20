@@ -1,11 +1,13 @@
 --[[
-	ATM Teleport - Auto Multi Area (LocalScript)
+	ATM Teleport - Auto Bust Repeat (LocalScript)
 
 	X : ON/OFF mode auto.
-	    Saat ON: teleport ke ATM terdekat di area saat ini -> tekan E (ProximityPrompt)
-	    berulang sampai E-nya hilang -> pindah ke ATM berikutnya.
-	    Kalau area sudah habis, otomatis pindah ke area berikutnya (urutan CONFIG.Areas),
-	    dan terus berulang selama mode auto menyala.
+	    Saat ON: terus-menerus mencari ATM yang BELUM di-bust (E masih aktif),
+	    teleport ke sana, lalu tekan E otomatis sampai E hilang (= sudah ke-bust).
+	    ATM yang sudah di-bust diingat sebentar, lalu dicek lagi nanti kalau sudah aktif kembali.
+	    Kalau satu area habis, pindah ke area berikutnya, berulang tanpa henti.
+	    Selain itu, ada auto-press terpisah: setiap ada E ATM yang aktif dan dalam jangkauan,
+	    langsung ditekan otomatis.
 	Z : stop dan reset, mulai lagi dari area 1.
 ]]
 
@@ -20,7 +22,6 @@ local CONFIG = {
 	ToggleKey = Enum.KeyCode.X,
 	ResetKey = Enum.KeyCode.Z,
 
-	-- Titik render tiap area, dikunjungi berurutan dari Z terkecil ke terbesar, lalu kembali ke area 1
 	Areas = {
 		Vector3.new(-2993.21, 107.36, -1581.57),  -- 1
 		Vector3.new(-885.67, 140.23, -1280.91),   -- 2
@@ -37,47 +38,50 @@ local CONFIG = {
 		Vector3.new(-2542.68, 150.85, 14269.73),  -- 13
 	},
 
-	AreaRadius = 2000,       -- ATM dalam radius ini dari titik area dianggap bagian area itu (stud)
-	StreamTimeout = 5,       -- batas tunggu streaming map setelah pindah area (detik)
-	AreaLoadTimeout = 5,     -- batas tunggu sampai ATM di area muncul (detik)
+	AreaRadius = 2000,
+	StreamTimeout = 5,
+	AreaLoadTimeout = 5,
 
 	ATMName = "ATM",
-	FrontDistance = 4,       -- jarak berdiri dari depan ATM (stud)
-	FrontDirection = 1,      -- ganti ke -1 kalau ternyata muncul di belakang ATM
-	FaceATM = true,          -- karakter otomatis menghadap ATM
+	FrontDistance = 4,
+	FrontDirection = 1,
+	FaceATM = true,
 
-	InteractStartDelay = 0.2, -- jeda sesaat setelah sampai di ATM sebelum mulai tekan E (detik)
-	InteractInterval = 0.15,  -- jeda antar tekan E (detik)
-	InteractTimeout = 10,     -- batas maksimal menekan E di satu ATM, kalau lewat lanjut ATM lain (detik)
-	NextATMDelay = 0.3,       -- jeda setelah E hilang sebelum pindah ke ATM berikutnya (detik)
-	IdleRetryDelay = 10,      -- kalau semua area habis/cooldown, tunggu sekian detik lalu coba lagi
+	InteractStartDelay = 0.2,
+	InteractInterval = 0.15,
+	InteractTimeout = 10,
+	NextATMDelay = 0.3,
+	IdleRetryDelay = 3,       -- kalau semua ATM sedang di-bust/cooldown, tunggu sekian detik lalu cari lagi
 
-	PromptSearchRadius = 15,  -- kalau tombol E tidak ada di dalam model ATM, cari ProximityPrompt terdekat dalam radius ini (stud)
-	Debug = true,             -- cetak info diagnosa ke console (F9) saat tombol E tidak ketemu / tidak hilang
+	BustedRecheckDelay = 45,  -- ATM yang sudah ke-bust dicek lagi setelah sekian detik
+	FailedRetryDelay = 15,    -- ATM yang E-nya tidak hilang dicoba lagi setelah sekian detik
 
-	Notify = true,           -- tampilkan notifikasi di layar
-	-- Nama attribute / BoolValue yang dianggap penanda cooldown (tidak peka huruf besar/kecil)
+	AutoPressInterval = 0.2,  -- interval auto-press E untuk ATM aktif di dekat karakter
+
+	PromptSearchRadius = 15,
+	Debug = true,
+
+	Notify = true,
 	CooldownNames = { "Cooldown", "OnCooldown", "IsOnCooldown", "Robbed", "Busted", "Locked" },
 }
 
 --// STATE
-local atms = {}          -- daftar ATM (array)
-local atmSet = {}        -- lookup cepat agar tidak ada duplikat
-local prompts = {}       -- semua ProximityPrompt (tombol E) di workspace, di-cache
+local atms = {}
+local atmSet = {}
+local prompts = {}
 local promptSet = {}
-local visited = {}       -- ATM yang sudah dikunjungi pada kunjungan area ini
-local currentArea = 0    -- 0 = belum masuk area mana pun
+local visited = {}       -- [atm] = waktu (os.clock) sampai kapan ATM dilewati
+local currentArea = 0
 local autoEnabled = false
-local running = false    -- true selama loop auto berjalan
+local running = false
 local resetPending = false
-local needReenter = false -- true setelah respawn, supaya kembali ke area terakhir
+local needReenter = false
 
 local cooldownLookup = {}
 for _, name in ipairs(CONFIG.CooldownNames) do
 	cooldownLookup[name:lower()] = true
 end
 
--- Fungsi bawaan executor (kalau ada). Kalau tidak ada, dipakai ProximityPrompt:InputHoldBegin/End
 local fireprompt = (typeof(fireproximityprompt) == "function") and fireproximityprompt or nil
 
 --// UTIL
@@ -95,7 +99,19 @@ local function notify(text)
 	end)
 end
 
---// DETEKSI ATM (di-cache, bukan scan seluruh workspace tiap saat)
+local function isVisited(atm)
+	local untilTime = visited[atm]
+	if not untilTime then
+		return false
+	end
+	if os.clock() >= untilTime then
+		visited[atm] = nil
+		return false
+	end
+	return true
+end
+
+--// DETEKSI ATM
 local function registerATM(inst)
 	if inst.Name == CONFIG.ATMName
 		and (inst:IsA("BasePart") or inst:IsA("Model"))
@@ -117,7 +133,7 @@ local function unregisterATM(inst)
 	end
 end
 
---// DETEKSI PROXIMITYPROMPT (tombol E), di-cache juga
+--// DETEKSI PROXIMITYPROMPT
 local function registerPrompt(inst)
 	if inst:IsA("ProximityPrompt") and not promptSet[inst] then
 		promptSet[inst] = true
@@ -151,7 +167,6 @@ end
 workspace.DescendantAdded:Connect(onDescendantAdded)
 workspace.DescendantRemoving:Connect(onDescendantRemoving)
 
--- Posisi dunia sebuah ProximityPrompt (dari part / attachment / model tempat dia menempel)
 local function getPromptPosition(prompt)
 	local parent = prompt.Parent
 	if parent then
@@ -166,8 +181,6 @@ local function getPromptPosition(prompt)
 	return nil
 end
 
--- Cari tombol E milik ATM: di dalam model ATM dulu,
--- kalau tidak ada cari ProximityPrompt terdekat di sekitar ATM
 local function findPrompt(atm)
 	local inside = atm:FindFirstChildWhichIsA("ProximityPrompt", true)
 	if inside then
@@ -194,26 +207,22 @@ player.CharacterAdded:Connect(function()
 	needReenter = true
 end)
 
---// DETEKSI COOLDOWN
+--// DETEKSI COOLDOWN / SUDAH DI-BUST
 local function flaggedAsCooldown(inst)
-	-- Attribute bernilai true
 	for name, value in pairs(inst:GetAttributes()) do
 		if value == true and cooldownLookup[name:lower()] then
 			return true
 		end
 	end
-	-- BoolValue bernilai true
 	if inst:IsA("BoolValue") and inst.Value and cooldownLookup[inst.Name:lower()] then
 		return true
 	end
-	-- ProximityPrompt dimatikan
 	if inst:IsA("ProximityPrompt") and not inst.Enabled then
 		return true
 	end
 	return false
 end
 
--- prompt (opsional): tombol E yang sudah diketahui milik ATM ini, supaya tidak dicari ulang
 local function isOnCooldown(atm, prompt)
 	if flaggedAsCooldown(atm) then
 		return true
@@ -223,7 +232,6 @@ local function isOnCooldown(atm, prompt)
 			return true
 		end
 	end
-	-- Tombol E bisa berada di luar model ATM, jadi cek juga prompt hasil pencarian
 	prompt = prompt or findPrompt(atm)
 	if prompt and not prompt.Enabled then
 		return true
@@ -252,7 +260,6 @@ local function inArea(atm, areaIndex)
 	if dist > CONFIG.AreaRadius then
 		return false
 	end
-	-- Kalau radius dua area tumpang tindih, ATM hanya dihitung untuk area yang paling dekat
 	for i, other in ipairs(CONFIG.Areas) do
 		if i ~= areaIndex and (atmPos - other).Magnitude < dist then
 			return false
@@ -271,15 +278,14 @@ local function countATMsInArea(areaIndex)
 	return n
 end
 
--- Pilih ATM terdekat di area yang belum dikunjungi dan tidak cooldown.
--- Return: atm, sisa ATM lain yang masih tersedia di area ini
+-- Pilih ATM terdekat di area yang belum di-bust (tidak cooldown) dan tidak sedang dilewati
 local function pickATM(areaIndex, origin)
 	local candidates = {}
 
 	for _, atm in ipairs(atms) do
 		if atm:IsDescendantOf(workspace)
 			and inArea(atm, areaIndex)
-			and not visited[atm]
+			and not isVisited(atm)
 			and not isOnCooldown(atm)
 		then
 			table.insert(candidates, {
@@ -299,7 +305,6 @@ local function pickATM(areaIndex, origin)
 	return nil, 0
 end
 
--- Pindah ke titik area, tunggu map ter-stream dan ATM muncul
 local function enterArea(areaIndex)
 	local char, hrp = getCharacterParts()
 	if not char then
@@ -307,9 +312,7 @@ local function enterArea(areaIndex)
 	end
 
 	local pos = CONFIG.Areas[areaIndex]
-	table.clear(visited)
 
-	-- Anchor sementara supaya tidak jatuh menembus map yang belum ter-load
 	hrp.Anchored = true
 	char:PivotTo(CFrame.new(pos))
 	hrp.AssemblyLinearVelocity = Vector3.zero
@@ -319,7 +322,6 @@ local function enterArea(areaIndex)
 		player:RequestStreamingAroundAsync(pos, CONFIG.StreamTimeout)
 	end)
 
-	-- Tunggu sampai ATM di area ini muncul
 	local t0 = os.clock()
 	while os.clock() - t0 < CONFIG.AreaLoadTimeout do
 		if countATMsInArea(areaIndex) > 0 then
@@ -327,7 +329,7 @@ local function enterArea(areaIndex)
 		end
 		task.wait(0.25)
 	end
-	task.wait(0.6) -- beri waktu ATM lain ikut ter-stream
+	task.wait(0.6)
 
 	if hrp.Parent then
 		hrp.Anchored = false
@@ -342,12 +344,12 @@ local function teleportToATM(atm)
 		return false
 	end
 
-	visited[atm] = true
+	-- Tandai sementara supaya tidak dipilih ulang; nilai akhirnya diset setelah interaksi
+	visited[atm] = os.clock() + CONFIG.FailedRetryDelay
 
 	local atmCFrame = atm:GetPivot()
 	local atmPos = atmCFrame.Position
 
-	-- Arah depan ATM (diratakan supaya tidak miring ke atas/bawah)
 	local forward = Vector3.new(atmCFrame.LookVector.X, 0, atmCFrame.LookVector.Z)
 	if forward.Magnitude < 0.01 then
 		forward = Vector3.new(0, 0, 1)
@@ -356,7 +358,6 @@ local function teleportToATM(atm)
 
 	local front = atmPos + forward * CONFIG.FrontDistance
 
-	-- Cari tanah di depan ATM supaya karakter berdiri, bukan melayang / tertanam
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = { char, atm }
@@ -378,7 +379,6 @@ local function teleportToATM(atm)
 		char:PivotTo(CFrame.new(target) * char:GetPivot().Rotation)
 	end
 
-	-- Hapus momentum supaya tidak terpental / jatuh terlalu cepat
 	hrp.AssemblyLinearVelocity = Vector3.zero
 	hrp.AssemblyAngularVelocity = Vector3.zero
 	return true
@@ -397,7 +397,6 @@ local function pressPrompt(prompt)
 	end
 end
 
--- Pastikan karakter berada dalam jangkauan tombol E, kalau tidak geser mendekat ke prompt
 local function ensureInRange(prompt)
 	local char, hrp = getCharacterParts()
 	local pos = getPromptPosition(prompt)
@@ -420,7 +419,6 @@ local function ensureInRange(prompt)
 	hrp.AssemblyLinearVelocity = Vector3.zero
 end
 
--- Cetak info diagnosa ke console (F9) kalau tombol E tidak ketemu / tidak hilang
 local function debugDump(atm, prompt)
 	if not CONFIG.Debug then
 		return
@@ -460,26 +458,26 @@ local function debugDump(atm, prompt)
 	end
 end
 
--- Tekan E berulang sampai E-nya hilang (prompt dimatikan/dihapus, ATM cooldown, atau ATM hilang)
+-- Tekan E berulang sampai E hilang. Return true kalau ATM berhasil di-bust (E hilang).
 local function interactUntilGone(atm)
 	local prompt = findPrompt(atm)
 	if not prompt then
 		notify("Tombol E tidak ditemukan di ATM ini, dilewati")
 		debugDump(atm, nil)
-		return
+		return false
 	end
 
 	local t0 = os.clock()
 	while autoEnabled and os.clock() - t0 < CONFIG.InteractTimeout do
 		if not getCharacterParts() then
-			return -- karakter mati
+			return false
 		end
 
 		if not atm:IsDescendantOf(workspace)
 			or not prompt:IsDescendantOf(workspace)
 			or isOnCooldown(atm, prompt)
 		then
-			return -- E sudah hilang
+			return true
 		end
 
 		ensureInRange(prompt)
@@ -491,11 +489,54 @@ local function interactUntilGone(atm)
 		notify("E belum hilang, lanjut ke ATM berikutnya")
 		debugDump(atm, prompt)
 	end
+	return false
 end
 
+--// AUTO PRESS: tekan E semua ATM aktif yang ada dalam jangkauan karakter
+local function isATMPrompt(prompt)
+	local p = prompt.Parent
+	while p and p ~= workspace do
+		if p.Name == CONFIG.ATMName then
+			return true
+		end
+		p = p.Parent
+	end
+	local pos = getPromptPosition(prompt)
+	if pos then
+		for _, atm in ipairs(atms) do
+			if atm:IsDescendantOf(workspace)
+				and (atm:GetPivot().Position - pos).Magnitude <= CONFIG.PromptSearchRadius
+			then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+task.spawn(function()
+	while true do
+		task.wait(CONFIG.AutoPressInterval)
+		if autoEnabled then
+			local char, hrp = getCharacterParts()
+			if char then
+				for _, prompt in ipairs(prompts) do
+					if prompt.Enabled and prompt:IsDescendantOf(workspace) then
+						local pos = getPromptPosition(prompt)
+						if pos
+							and (pos - hrp.Position).Magnitude <= prompt.MaxActivationDistance
+							and isATMPrompt(prompt)
+						then
+							pressPrompt(prompt)
+						end
+					end
+				end
+			end
+		end
+	end
+end)
+
 --// LOGIKA UTAMA
--- Pindah ke ATM berikutnya (pindah area kalau perlu).
--- Return: atm kalau berhasil, atau nil + alasan ("nochar" / "habis" / "stopped")
 local function goToNextATM()
 	local char = getCharacterParts()
 	if not char then
@@ -505,19 +546,16 @@ local function goToNextATM()
 	local totalAreas = #CONFIG.Areas
 
 	if currentArea == 0 then
-		-- Mulai pertama kali: masuk area 1 dulu
 		currentArea = 1
 		needReenter = false
 		notify(("Menuju area 1/%d..."):format(totalAreas))
 		enterArea(currentArea)
 	elseif needReenter then
-		-- Habis respawn: kembali ke area terakhir
 		needReenter = false
 		notify(("Respawn, kembali ke area %d/%d..."):format(currentArea, totalAreas))
 		enterArea(currentArea)
 	end
 
-	-- Coba area sekarang; kalau habis, lanjut area berikutnya (maksimal 1 putaran penuh)
 	for attempt = 1, totalAreas do
 		if not autoEnabled then
 			return nil, "stopped"
@@ -541,9 +579,9 @@ local function goToNextATM()
 			break
 		end
 
-		-- Area ini sudah habis / cooldown semua → pindah area
 		currentArea = currentArea % totalAreas + 1
-		notify(("Area habis, pindah ke area %d/%d..."):format(currentArea, totalAreas))
+		notify(("Area %d habis, pindah ke area %d/%d..."):format(
+			(currentArea - 2) % totalAreas + 1, currentArea, totalAreas))
 		if not enterArea(currentArea) then
 			return nil, "nochar"
 		end
@@ -563,16 +601,20 @@ local function autoLoop()
 
 		if atm then
 			task.wait(CONFIG.InteractStartDelay)
-			interactUntilGone(atm)
+			local busted = interactUntilGone(atm)
+			-- Berhasil di-bust: cek lagi nanti. Gagal: coba lagi lebih cepat.
+			visited[atm] = os.clock() + (busted and CONFIG.BustedRecheckDelay or CONFIG.FailedRetryDelay)
 			task.wait(CONFIG.NextATMDelay)
 		elseif reason == "nochar" then
 			task.wait(1)
 		elseif reason == "habis" then
-			notify(("Semua area habis / cooldown. Coba lagi %d detik lagi."):format(CONFIG.IdleRetryDelay))
+			notify(("Semua ATM sudah di-bust / cooldown. Cari lagi %d detik lagi."):format(CONFIG.IdleRetryDelay))
 			local t0 = os.clock()
 			while autoEnabled and os.clock() - t0 < CONFIG.IdleRetryDelay do
 				task.wait(0.25)
 			end
+			-- Mulai putaran baru dari area 1 supaya ATM yang sudah aktif lagi ketemu
+			currentArea = 0
 		end
 	end
 
@@ -597,11 +639,11 @@ end
 
 local function resetProgress()
 	autoEnabled = false
+	table.clear(visited)
 	if running then
-		resetPending = true -- diterapkan begitu loop berhenti
+		resetPending = true
 	else
 		currentArea = 0
-		table.clear(visited)
 	end
 	notify("Stop & reset. Tekan X untuk mulai lagi dari area 1.")
 end
