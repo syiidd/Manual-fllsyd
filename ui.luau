@@ -306,8 +306,8 @@ tabBtns.PLAYERS.TextColor3 = C.muted
 -- MOVEMENT PAGE
 label(movPage, UDim2.new(1, 0, 0, 20), UDim2.fromOffset(0, 0), "MOVEMENT SETTINGS", 13, C.white, true)
 
-local flyBtn = button(movPage, UDim2.new(0.485, 0, 0, 38), UDim2.fromOffset(0, 30), "FLY: OFF  [F]", 12, C.card)
-local noclipBtn = button(movPage, UDim2.new(0.485, 0, 0, 38), UDim2.new(0.515, 0, 0, 30), "NOCLIP: OFF  [N]", 12, C.card)
+local flyBtn = button(movPage, UDim2.new(0.485, 0, 0, 38), UDim2.fromOffset(0, 30), "FLY: OFF", 12, C.card)
+local noclipBtn = button(movPage, UDim2.new(0.485, 0, 0, 38), UDim2.new(0.515, 0, 0, 30), "NOCLIP: OFF", 12, C.card)
 
 label(movPage, UDim2.new(1, 0, 0, 18), UDim2.fromOffset(0, 73), "Fly controls: W A S D  •  E to rise  •  Q to descend", 10, C.muted)
 label(movPage, UDim2.new(1, 0, 0, 18), UDim2.fromOffset(0, 102), "FLY SPEED", 11, C.white, true)
@@ -320,7 +320,7 @@ local flyPlus = button(movPage, UDim2.fromOffset(42, 32), UDim2.new(1, -42, 0, 1
 divider(movPage, 168)
 
 local speedBtn = button(movPage, UDim2.new(0.485, 0, 0, 36), UDim2.fromOffset(0, 180), "WALKSPEED: OFF", 12, C.card)
-local invisBtn = button(movPage, UDim2.new(0.485, 0, 0, 36), UDim2.new(0.515, 0, 0, 180), "INVISIBLE: OFF  [I]", 12, C.card)
+local invisBtn = button(movPage, UDim2.new(0.485, 0, 0, 36), UDim2.new(0.515, 0, 0, 180), "INVISIBLE: OFF", 12, C.card)
 
 label(movPage, UDim2.new(1, 0, 0, 18), UDim2.fromOffset(0, 226), "WALK SPEED", 11, C.white, true)
 
