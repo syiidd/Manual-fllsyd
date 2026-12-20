@@ -155,7 +155,7 @@ label(
 	header,
 	UDim2.new(1, -105, 1, 0),
 	UDim2.fromOffset(61, 0),
-	"FLLSYD  /  CONTROL PANEL",
+	"Create By Fllsyd",
 	16,
 	C.white,
 	true
