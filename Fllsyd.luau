@@ -14,6 +14,16 @@ if not ok or type(UI) ~= "table" then
 	return
 end
 
+-- THEME COLORS (Selaras dengan ui.luau)
+local C = {
+	card = Color3.fromRGB(25, 38, 60),
+	blueDark = Color3.fromRGB(20, 91, 190),
+	green = Color3.fromRGB(42, 205, 139),
+	red = Color3.fromRGB(255, 91, 103),
+	purple = Color3.fromRGB(165, 90, 255),
+	orange = Color3.fromRGB(235, 130, 25),
+}
+
 local state = {
 	flying = false,
 	flySpeed = 60,
@@ -21,6 +31,7 @@ local state = {
 	walkSpeed = 32,
 	defaultWalkSpeed = 16,
 	noclipEnabled = false,
+	invisible = false,
 	vehicleSpeedEnabled = false,
 	vehicleSpeed = 100,
 	currentVehSpeed = 0,
@@ -31,6 +42,7 @@ local state = {
 }
 
 local conns = {}
+local savedTransparencies = {}
 local bodyVelocity, bodyGyro
 
 local function getFlyTarget()
@@ -53,7 +65,7 @@ end
 local function stopFlying()
 	state.flying = false
 	UI.flyBtn.Text = "FLY: OFF  [F]"
-	UI.flyBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 58)
+	UI.flyBtn.BackgroundColor3 = C.card
 	if conns.fly then conns.fly:Disconnect(); conns.fly = nil end
 	if bodyVelocity then bodyVelocity:Destroy(); bodyVelocity = nil end
 	if bodyGyro then bodyGyro:Destroy(); bodyGyro = nil end
@@ -65,7 +77,7 @@ local function startFlying()
 
 	state.flying = true
 	UI.flyBtn.Text = "FLY: ON  [F]"
-	UI.flyBtn.BackgroundColor3 = Color3.fromRGB(0, 170, 95)
+	UI.flyBtn.BackgroundColor3 = C.green
 
 	bodyVelocity = Instance.new("BodyVelocity")
 	bodyVelocity.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
@@ -140,12 +152,12 @@ UI.walkBox.FocusLost:Connect(function() setWalkSpeed(tonumber(UI.walkBox.Text) o
 UI.speedBtn.MouseButton1Click:Connect(function()
 	state.walkSpeedEnabled = not state.walkSpeedEnabled
 	if state.walkSpeedEnabled then
-		UI.speedBtn.Text = "SPEED: ON"
-		UI.speedBtn.BackgroundColor3 = Color3.fromRGB(0, 130, 215)
+		UI.speedBtn.Text = "WALKSPEED: ON"
+		UI.speedBtn.BackgroundColor3 = C.blueDark
 		startSpeedLoop()
 	else
-		UI.speedBtn.Text = "SPEED: OFF"
-		UI.speedBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 58)
+		UI.speedBtn.Text = "WALKSPEED: OFF"
+		UI.speedBtn.BackgroundColor3 = C.card
 		if conns.speed then conns.speed:Disconnect(); conns.speed = nil end
 	end
 	applyWalkSpeed()
@@ -171,17 +183,53 @@ local function toggleNoclip()
 	state.noclipEnabled = not state.noclipEnabled
 	if state.noclipEnabled then
 		UI.noclipBtn.Text = "NOCLIP: ON  [N]"
-		UI.noclipBtn.BackgroundColor3 = Color3.fromRGB(190, 90, 255)
+		UI.noclipBtn.BackgroundColor3 = C.purple
 		startNoclip()
 	else
 		UI.noclipBtn.Text = "NOCLIP: OFF  [N]"
-		UI.noclipBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 58)
+		UI.noclipBtn.BackgroundColor3 = C.card
 		if conns.noclip then conns.noclip:Disconnect(); conns.noclip = nil end
 		setCollide(true)
 	end
 end
 
 UI.noclipBtn.MouseButton1Click:Connect(toggleNoclip)
+
+-- === INVISIBLE ===
+local function setInvisible(enabled)
+	local char = player.Character
+	if not char then return end
+
+	if enabled then
+		table.clear(savedTransparencies)
+		for _, obj in ipairs(char:GetDescendants()) do
+			if (obj:IsA("BasePart") or obj:IsA("Decal")) and obj.Name ~= "HumanoidRootPart" then
+				savedTransparencies[obj] = obj.Transparency
+				obj.Transparency = 1
+			end
+		end
+	else
+		for obj, orig in pairs(savedTransparencies) do
+			if obj and obj.Parent then
+				obj.Transparency = orig
+			end
+		end
+		table.clear(savedTransparencies)
+	end
+end
+
+local function toggleInvisible()
+	state.invisible = not state.invisible
+	setInvisible(state.invisible)
+	if UI.invisBtn then
+		UI.invisBtn.Text = state.invisible and "INVISIBLE: ON  [I]" or "INVISIBLE: OFF  [I]"
+		UI.invisBtn.BackgroundColor3 = state.invisible and C.blueDark or C.card
+	end
+end
+
+if UI.invisBtn then
+	UI.invisBtn.MouseButton1Click:Connect(toggleInvisible)
+end
 
 -- === VEHICLE SPEED ===
 local function applyVehicleSpeed(dt)
@@ -241,12 +289,12 @@ UI.vehBtn.MouseButton1Click:Connect(function()
 	state.vehicleSpeedEnabled = not state.vehicleSpeedEnabled
 	if state.vehicleSpeedEnabled then
 		UI.vehBtn.Text = "VEHICLE SPEED: ON"
-		UI.vehBtn.BackgroundColor3 = Color3.fromRGB(255, 140, 0)
+		UI.vehBtn.BackgroundColor3 = C.orange
 		startVehicleLoop()
 		applyVehicleSpeed(0.016)
 	else
 		UI.vehBtn.Text = "VEHICLE SPEED: OFF"
-		UI.vehBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 58)
+		UI.vehBtn.BackgroundColor3 = C.card
 		state.currentVehSpeed = 0
 		if conns.veh then conns.veh:Disconnect(); conns.veh = nil end
 	end
@@ -317,7 +365,7 @@ end
 local function teleportToPlayer()
 	local targetPlr = findPlayer(UI.tpBox.Text)
 	if not targetPlr then
-		flashBtn(UI.tpBtn, "404", Color3.fromRGB(180, 60, 60), "TELEPORT", Color3.fromRGB(0, 140, 110))
+		flashBtn(UI.tpBtn, "404", C.red, "TELEPORT", C.blueDark)
 		return
 	end
 
@@ -333,7 +381,7 @@ local function teleportToPlayer()
 	end
 
 	if not destCFrame then
-		flashBtn(UI.tpBtn, "ERR", Color3.fromRGB(180, 60, 60), "TELEPORT", Color3.fromRGB(0, 140, 110))
+		flashBtn(UI.tpBtn, "ERR", C.red, "TELEPORT", C.blueDark)
 		return
 	end
 
@@ -342,28 +390,28 @@ local function teleportToPlayer()
 	end)
 
 	moveTo(destCFrame)
-	flashBtn(UI.tpBtn, "OK!", Color3.fromRGB(0, 170, 95), "TELEPORT", Color3.fromRGB(0, 140, 110))
+	flashBtn(UI.tpBtn, "OK!", C.green, "TELEPORT", C.blueDark)
 end
 
 local function stopFollow()
 	state.following = false
 	state.followTarget = nil
 	UI.followBtn.Text = "FOLLOW: OFF"
-	UI.followBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 58)
+	UI.followBtn.BackgroundColor3 = C.card
 	if conns.follow then conns.follow:Disconnect(); conns.follow = nil end
 end
 
 local function startFollow()
 	local targetPlr = findPlayer(UI.tpBox.Text)
 	if not targetPlr then
-		flashBtn(UI.followBtn, "404", Color3.fromRGB(180, 60, 60), "FOLLOW: OFF", Color3.fromRGB(45, 45, 58))
+		flashBtn(UI.followBtn, "404", C.red, "FOLLOW: OFF", C.card)
 		return
 	end
 
 	state.following = true
 	state.followTarget = targetPlr
 	UI.followBtn.Text = "FOLLOW: ON"
-	UI.followBtn.BackgroundColor3 = Color3.fromRGB(0, 130, 215)
+	UI.followBtn.BackgroundColor3 = C.blueDark
 
 	if conns.follow then conns.follow:Disconnect() end
 	conns.follow = RunService.Heartbeat:Connect(function()
@@ -394,6 +442,8 @@ UserInputService.InputBegan:Connect(function(input, gp)
 		toggleFly()
 	elseif input.KeyCode == Enum.KeyCode.N then
 		toggleNoclip()
+	elseif input.KeyCode == Enum.KeyCode.I then
+		toggleInvisible()
 	end
 end)
 
@@ -407,6 +457,10 @@ player.CharacterAdded:Connect(function(char)
 	end
 	if state.noclipEnabled then
 		startNoclip()
+	end
+	if state.invisible then
+		task.wait(0.2)
+		setInvisible(true)
 	end
 	if state.vehicleSpeedEnabled then
 		startVehicleLoop()
