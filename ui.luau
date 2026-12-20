@@ -31,14 +31,14 @@ local function makeButton(parent, size, pos, text, textSize, bg)
 	local btn = Instance.new("TextButton")
 	btn.Size = size
 	btn.Position = pos
-	btn.BackgroundColor3 = bg or Color3.fromRGB(45, 45, 55)
+	btn.BackgroundColor3 = bg or Color3.fromRGB(45, 45, 58)
 	btn.TextColor3 = Color3.fromRGB(255, 255, 255)
 	btn.Font = Enum.Font.GothamBold
-	btn.TextSize = textSize or 13
+	btn.TextSize = textSize or 12
 	btn.Text = text
 	btn.BorderSizePixel = 0
 	btn.Parent = parent
-	addCorner(btn, 7)
+	addCorner(btn, 6)
 	return btn
 end
 
@@ -47,7 +47,7 @@ local function makeLabel(parent, size, pos, text, textSize, color, align)
 	lbl.Size = size
 	lbl.Position = pos
 	lbl.BackgroundTransparency = 1
-	lbl.TextColor3 = color or Color3.fromRGB(180, 180, 190)
+	lbl.TextColor3 = color or Color3.fromRGB(180, 180, 195)
 	lbl.Font = Enum.Font.Gotham
 	lbl.TextSize = textSize or 11
 	lbl.Text = text
@@ -60,18 +60,18 @@ local function makeBox(parent, size, pos, text, placeholder)
 	local box = Instance.new("TextBox")
 	box.Size = size
 	box.Position = pos
-	box.BackgroundColor3 = Color3.fromRGB(35, 35, 42)
+	box.BackgroundColor3 = Color3.fromRGB(26, 26, 34)
 	box.TextColor3 = Color3.fromRGB(255, 255, 255)
-	box.PlaceholderColor3 = Color3.fromRGB(120, 120, 135)
+	box.PlaceholderColor3 = Color3.fromRGB(115, 115, 130)
 	box.PlaceholderText = placeholder or ""
 	box.Font = Enum.Font.GothamBold
-	box.TextSize = 13
+	box.TextSize = 12
 	box.Text = text
 	box.ClearTextOnFocus = false
 	box.BorderSizePixel = 0
 	box.Parent = parent
 	addCorner(box, 6)
-	addStroke(box, Color3.fromRGB(60, 60, 72), 1)
+	addStroke(box, Color3.fromRGB(55, 55, 70), 1)
 	return box
 end
 
@@ -79,41 +79,55 @@ local function makeDivider(parent, yPos)
 	local d = Instance.new("Frame")
 	d.Size = UDim2.new(1, 0, 0, 1)
 	d.Position = UDim2.new(0, 0, 0, yPos)
-	d.BackgroundColor3 = Color3.fromRGB(50, 50, 60)
+	d.BackgroundColor3 = Color3.fromRGB(48, 48, 62)
 	d.BorderSizePixel = 0
 	d.Parent = parent
 end
 
 local mainFrame = Instance.new("Frame")
-mainFrame.Size = UDim2.new(0, 210, 0, 525)
-mainFrame.Position = UDim2.new(0, 20, 0.5, -262)
-mainFrame.BackgroundColor3 = Color3.fromRGB(24, 24, 28)
+mainFrame.Size = UDim2.new(0, 380, 0, 260)
+mainFrame.Position = UDim2.new(0.5, -190, 0.5, -130)
+mainFrame.BackgroundColor3 = Color3.fromRGB(19, 19, 25)
 mainFrame.BorderSizePixel = 0
 mainFrame.Active = true
 mainFrame.ClipsDescendants = true
 mainFrame.Parent = gui
 addCorner(mainFrame, 10)
-addStroke(mainFrame, Color3.fromRGB(55, 55, 65), 1.5)
+addStroke(mainFrame, Color3.fromRGB(55, 55, 72), 1.5)
 
 local header = Instance.new("Frame")
-header.Size = UDim2.new(1, 0, 0, 32)
-header.BackgroundColor3 = Color3.fromRGB(32, 32, 38)
+header.Size = UDim2.new(1, 0, 0, 34)
+header.BackgroundColor3 = Color3.fromRGB(26, 26, 34)
 header.BorderSizePixel = 0
 header.Parent = mainFrame
 
-makeLabel(header, UDim2.new(1, -40, 1, 0), UDim2.new(0, 12, 0, 0), "FLY & SPEED MENU", 12, Color3.fromRGB(235, 235, 240)).Font = Enum.Font.GothamBold
-local minBtn = makeButton(header, UDim2.new(0, 26, 0, 22), UDim2.new(1, -30, 0, 5), "−", 14)
+makeLabel(header, UDim2.new(1, -60, 1, 0), UDim2.new(0, 14, 0, 0), "ADMIN PANEL", 12, Color3.fromRGB(240, 240, 250)).Font = Enum.Font.GothamBold
+local minBtn = makeButton(header, UDim2.new(0, 26, 0, 22), UDim2.new(1, -34, 0, 6), "−", 14, Color3.fromRGB(40, 40, 52))
 
-local content = Instance.new("Frame")
-content.Size = UDim2.new(1, -20, 1, -42)
-content.Position = UDim2.new(0, 10, 0, 38)
-content.BackgroundTransparency = 1
-content.Parent = mainFrame
+local sidebar = Instance.new("Frame")
+sidebar.Size = UDim2.new(0, 102, 1, -34)
+sidebar.Position = UDim2.new(0, 0, 0, 34)
+sidebar.BackgroundColor3 = Color3.fromRGB(23, 23, 30)
+sidebar.BorderSizePixel = 0
+sidebar.Parent = mainFrame
+
+local sideDivider = Instance.new("Frame")
+sideDivider.Size = UDim2.new(0, 1, 1, -34)
+sideDivider.Position = UDim2.new(0, 102, 0, 34)
+sideDivider.BackgroundColor3 = Color3.fromRGB(45, 45, 58)
+sideDivider.BorderSizePixel = 0
+sideDivider.Parent = mainFrame
+
+local contentArea = Instance.new("Frame")
+contentArea.Size = UDim2.new(1, -118, 1, -50)
+contentArea.Position = UDim2.new(0, 110, 0, 42)
+contentArea.BackgroundTransparency = 1
+contentArea.Parent = mainFrame
 
 local minimized = false
 minBtn.MouseButton1Click:Connect(function()
 	minimized = not minimized
-	mainFrame.Size = minimized and UDim2.new(0, 210, 0, 32) or UDim2.new(0, 210, 0, 525)
+	mainFrame.Size = minimized and UDim2.new(0, 380, 0, 34) or UDim2.new(0, 380, 0, 260)
 	minBtn.Text = minimized and "+" or "−"
 end)
 
@@ -144,45 +158,71 @@ do
 	end)
 end
 
--- Fly
-local flyBtn = makeButton(content, UDim2.new(1, 0, 0, 34), UDim2.new(0, 0, 0, 2), "FLY: OFF  [F]", 13)
-makeLabel(content, UDim2.new(1, 0, 0, 14), UDim2.new(0, 0, 0, 38), "E = Naik  |  Q = Turun", 10, Color3.fromRGB(140, 140, 155), Enum.TextXAlignment.Center)
-makeLabel(content, UDim2.new(1, 0, 0, 16), UDim2.new(0, 0, 0, 56), "Fly Speed (1 - 100)", 11)
-local flyMinus = makeButton(content, UDim2.new(0, 34, 0, 26), UDim2.new(0, 0, 0, 74), "-", 15)
-local flyBox = makeBox(content, UDim2.new(1, -78, 0, 26), UDim2.new(0, 39, 0, 74), "60")
-local flyPlus = makeButton(content, UDim2.new(0, 34, 0, 26), UDim2.new(1, -34, 0, 74), "+", 15)
+-- === SISTEM TAB ===
+local pages = {}
+local tabBtns = {}
 
-makeDivider(content, 112)
+local function createTab(name, yPos)
+	local btn = makeButton(sidebar, UDim2.new(1, -14, 0, 30), UDim2.new(0, 7, 0, yPos), name, 11, Color3.fromRGB(23, 23, 30))
+	local page = Instance.new("Frame")
+	page.Size = UDim2.new(1, 0, 1, 0)
+	page.BackgroundTransparency = 1
+	page.Visible = false
+	page.Parent = contentArea
 
--- WalkSpeed
-local speedBtn = makeButton(content, UDim2.new(1, 0, 0, 34), UDim2.new(0, 0, 0, 124), "SPEED: OFF", 13)
-makeLabel(content, UDim2.new(1, 0, 0, 16), UDim2.new(0, 0, 0, 164), "WalkSpeed (1 - 200)", 11)
-local walkMinus = makeButton(content, UDim2.new(0, 34, 0, 26), UDim2.new(0, 0, 0, 182), "-", 15)
-local walkBox = makeBox(content, UDim2.new(1, -78, 0, 26), UDim2.new(0, 39, 0, 182), "32")
-local walkPlus = makeButton(content, UDim2.new(0, 34, 0, 26), UDim2.new(1, -34, 0, 182), "+", 15)
+	tabBtns[name] = btn
+	pages[name] = page
 
-makeDivider(content, 218)
+	btn.MouseButton1Click:Connect(function()
+		for k, p in pairs(pages) do
+			p.Visible = (k == name)
+			tabBtns[k].BackgroundColor3 = (k == name) and Color3.fromRGB(0, 130, 215) or Color3.fromRGB(23, 23, 30)
+		end
+	end)
 
--- Noclip
-local noclipBtn = makeButton(content, UDim2.new(1, 0, 0, 34), UDim2.new(0, 0, 0, 228), "NOCLIP: OFF  [N]", 13)
+	return page
+end
 
-makeDivider(content, 272)
+local movPage = createTab("Movement", 10)
+local vehPage = createTab("Vehicle", 46)
+local plrPage = createTab("Players", 82)
 
--- Vehicle Speed
-local vehBtn = makeButton(content, UDim2.new(1, 0, 0, 34), UDim2.new(0, 0, 0, 282), "VEHICLE SPEED: OFF", 12)
-makeLabel(content, UDim2.new(1, 0, 0, 16), UDim2.new(0, 0, 0, 322), "Vehicle Speed (Min 1)", 11)
-local vehMinus = makeButton(content, UDim2.new(0, 34, 0, 26), UDim2.new(0, 0, 0, 340), "-", 15)
-local vehBox = makeBox(content, UDim2.new(1, -78, 0, 26), UDim2.new(0, 39, 0, 340), "100")
-local vehPlus = makeButton(content, UDim2.new(0, 34, 0, 26), UDim2.new(1, -34, 0, 340), "+", 15)
+-- Aktifkan tab default
+pages["Movement"].Visible = true
+tabBtns["Movement"].BackgroundColor3 = Color3.fromRGB(0, 130, 215)
 
-makeDivider(content, 378)
+-- === TAB 1: MOVEMENT ===
+local flyBtn = makeButton(movPage, UDim2.new(0.48, 0, 0, 32), UDim2.new(0, 0, 0, 4), "FLY: OFF  [F]", 11)
+local noclipBtn = makeButton(movPage, UDim2.new(0.48, 0, 0, 32), UDim2.new(0.52, 0, 0, 4), "NOCLIP: OFF  [N]", 11)
+makeLabel(movPage, UDim2.new(1, 0, 0, 14), UDim2.new(0, 0, 0, 40), "Fly Control: E = Naik  |  Q = Turun", 10, Color3.fromRGB(130, 130, 150))
 
--- Teleport & Follow
-makeLabel(content, UDim2.new(1, 0, 0, 16), UDim2.new(0, 0, 0, 386), "Teleport & Follow", 11)
-local tpBox = makeBox(content, UDim2.new(1, 0, 0, 28), UDim2.new(0, 0, 0, 406), "", "Ketik nama...")
-tpBox.TextSize = 11
-local tpBtn = makeButton(content, UDim2.new(0.48, 0, 0, 32), UDim2.new(0, 0, 0, 442), "TELEPORT", 11, Color3.fromRGB(0, 140, 110))
-local followBtn = makeButton(content, UDim2.new(0.48, 0, 0, 32), UDim2.new(0.52, 0, 0, 442), "FOLLOW: OFF", 10, Color3.fromRGB(45, 45, 55))
+makeLabel(movPage, UDim2.new(1, 0, 0, 16), UDim2.new(0, 0, 0, 62), "Fly Speed (1 - 100)", 11)
+local flyMinus = makeButton(movPage, UDim2.new(0, 34, 0, 26), UDim2.new(0, 0, 0, 80), "-", 15)
+local flyBox = makeBox(movPage, UDim2.new(1, -78, 0, 26), UDim2.new(0, 39, 0, 80), "60")
+local flyPlus = makeButton(movPage, UDim2.new(0, 34, 0, 26), UDim2.new(1, -34, 0, 80), "+", 15)
+
+makeDivider(movPage, 118)
+
+local speedBtn = makeButton(movPage, UDim2.new(1, 0, 0, 32), UDim2.new(0, 0, 0, 128), "SPEED: OFF", 12)
+makeLabel(movPage, UDim2.new(1, 0, 0, 16), UDim2.new(0, 0, 0, 166), "WalkSpeed (1 - 200)", 11)
+local walkMinus = makeButton(movPage, UDim2.new(0, 34, 0, 26), UDim2.new(0, 0, 0, 184), "-", 15)
+local walkBox = makeBox(movPage, UDim2.new(1, -78, 0, 26), UDim2.new(0, 39, 0, 184), "32")
+local walkPlus = makeButton(movPage, UDim2.new(0, 34, 0, 26), UDim2.new(1, -34, 0, 184), "+", 15)
+
+-- === TAB 2: VEHICLE ===
+local vehBtn = makeButton(vehPage, UDim2.new(1, 0, 0, 34), UDim2.new(0, 0, 0, 8), "VEHICLE SPEED: OFF", 12)
+makeLabel(vehPage, UDim2.new(1, 0, 0, 16), UDim2.new(0, 0, 0, 52), "Vehicle Speed (Min 1)", 11)
+local vehMinus = makeButton(vehPage, UDim2.new(0, 36, 0, 28), UDim2.new(0, 0, 0, 72), "-", 15)
+local vehBox = makeBox(vehPage, UDim2.new(1, -82, 0, 28), UDim2.new(0, 41, 0, 72), "100")
+local vehPlus = makeButton(vehPage, UDim2.new(0, 36, 0, 28), UDim2.new(1, -36, 0, 72), "+", 15)
+makeLabel(vehPage, UDim2.new(1, 0, 0, 34), UDim2.new(0, 0, 0, 114), "Akselerasi halus otomatis 1.5 detik.\nTekan S / Down untuk rem & mundur.", 10, Color3.fromRGB(130, 130, 150))
+
+-- === TAB 3: PLAYERS ===
+makeLabel(plrPage, UDim2.new(1, 0, 0, 16), UDim2.new(0, 0, 0, 8), "Target Player (Username / DisplayName)", 11)
+local tpBox = makeBox(plrPage, UDim2.new(1, 0, 0, 32), UDim2.new(0, 0, 0, 28), "", "Ketik sebagian nama...")
+local tpBtn = makeButton(plrPage, UDim2.new(0.48, 0, 0, 34), UDim2.new(0, 0, 0, 72), "TELEPORT", 12, Color3.fromRGB(0, 140, 110))
+local followBtn = makeButton(plrPage, UDim2.new(0.48, 0, 0, 34), UDim2.new(0.52, 0, 0, 72), "FOLLOW: OFF", 11, Color3.fromRGB(45, 45, 58))
+makeLabel(plrPage, UDim2.new(1, 0, 0, 34), UDim2.new(0, 0, 0, 118), "Otomatis membawa kendaraan jika\nkamu sedang berada di dalam mobil.", 10, Color3.fromRGB(130, 130, 150))
 
 return {
 	gui = gui,
