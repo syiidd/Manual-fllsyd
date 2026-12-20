@@ -52,6 +52,9 @@ local CONFIG = {
 	NextATMDelay = 0.3,       -- jeda setelah E hilang sebelum pindah ke ATM berikutnya (detik)
 	IdleRetryDelay = 10,      -- kalau semua area habis/cooldown, tunggu sekian detik lalu coba lagi
 
+	PromptSearchRadius = 15,  -- kalau tombol E tidak ada di dalam model ATM, cari ProximityPrompt terdekat dalam radius ini (stud)
+	Debug = true,             -- cetak info diagnosa ke console (F9) saat tombol E tidak ketemu / tidak hilang
+
 	Notify = true,           -- tampilkan notifikasi di layar
 	-- Nama attribute / BoolValue yang dianggap penanda cooldown (tidak peka huruf besar/kecil)
 	CooldownNames = { "Cooldown", "OnCooldown", "IsOnCooldown", "Robbed", "Busted", "Locked" },
@@ -60,6 +63,8 @@ local CONFIG = {
 --// STATE
 local atms = {}          -- daftar ATM (array)
 local atmSet = {}        -- lookup cepat agar tidak ada duplikat
+local prompts = {}       -- semua ProximityPrompt (tombol E) di workspace, di-cache
+local promptSet = {}
 local visited = {}       -- ATM yang sudah dikunjungi pada kunjungan area ini
 local currentArea = 0    -- 0 = belum masuk area mana pun
 local autoEnabled = false
@@ -112,11 +117,78 @@ local function unregisterATM(inst)
 	end
 end
 
-for _, obj in ipairs(workspace:GetDescendants()) do
-	registerATM(obj)
+--// DETEKSI PROXIMITYPROMPT (tombol E), di-cache juga
+local function registerPrompt(inst)
+	if inst:IsA("ProximityPrompt") and not promptSet[inst] then
+		promptSet[inst] = true
+		table.insert(prompts, inst)
+	end
 end
-workspace.DescendantAdded:Connect(registerATM)
-workspace.DescendantRemoving:Connect(unregisterATM)
+
+local function unregisterPrompt(inst)
+	if promptSet[inst] then
+		promptSet[inst] = nil
+		local idx = table.find(prompts, inst)
+		if idx then
+			table.remove(prompts, idx)
+		end
+	end
+end
+
+local function onDescendantAdded(inst)
+	registerATM(inst)
+	registerPrompt(inst)
+end
+
+local function onDescendantRemoving(inst)
+	unregisterATM(inst)
+	unregisterPrompt(inst)
+end
+
+for _, obj in ipairs(workspace:GetDescendants()) do
+	onDescendantAdded(obj)
+end
+workspace.DescendantAdded:Connect(onDescendantAdded)
+workspace.DescendantRemoving:Connect(onDescendantRemoving)
+
+-- Posisi dunia sebuah ProximityPrompt (dari part / attachment / model tempat dia menempel)
+local function getPromptPosition(prompt)
+	local parent = prompt.Parent
+	if parent then
+		if parent:IsA("BasePart") then
+			return parent.Position
+		elseif parent:IsA("Attachment") then
+			return parent.WorldPosition
+		elseif parent:IsA("Model") then
+			return parent:GetPivot().Position
+		end
+	end
+	return nil
+end
+
+-- Cari tombol E milik ATM: di dalam model ATM dulu,
+-- kalau tidak ada cari ProximityPrompt terdekat di sekitar ATM
+local function findPrompt(atm)
+	local inside = atm:FindFirstChildWhichIsA("ProximityPrompt", true)
+	if inside then
+		return inside
+	end
+
+	local atmPos = atm:GetPivot().Position
+	local best, bestDist = nil, CONFIG.PromptSearchRadius
+	for _, prompt in ipairs(prompts) do
+		if prompt:IsDescendantOf(workspace) then
+			local pos = getPromptPosition(prompt)
+			if pos then
+				local d = (pos - atmPos).Magnitude
+				if d <= bestDist then
+					best, bestDist = prompt, d
+				end
+			end
+		end
+	end
+	return best
+end
 
 player.CharacterAdded:Connect(function()
 	needReenter = true
@@ -141,7 +213,8 @@ local function flaggedAsCooldown(inst)
 	return false
 end
 
-local function isOnCooldown(atm)
+-- prompt (opsional): tombol E yang sudah diketahui milik ATM ini, supaya tidak dicari ulang
+local function isOnCooldown(atm, prompt)
 	if flaggedAsCooldown(atm) then
 		return true
 	end
@@ -149,6 +222,11 @@ local function isOnCooldown(atm)
 		if flaggedAsCooldown(desc) then
 			return true
 		end
+	end
+	-- Tombol E bisa berada di luar model ATM, jadi cek juga prompt hasil pencarian
+	prompt = prompt or findPrompt(atm)
+	if prompt and not prompt.Enabled then
+		return true
 	end
 	return false
 end
@@ -319,11 +397,75 @@ local function pressPrompt(prompt)
 	end
 end
 
+-- Pastikan karakter berada dalam jangkauan tombol E, kalau tidak geser mendekat ke prompt
+local function ensureInRange(prompt)
+	local char, hrp = getCharacterParts()
+	local pos = getPromptPosition(prompt)
+	if not char or not pos then
+		return
+	end
+
+	local maxDist = prompt.MaxActivationDistance
+	local offset = hrp.Position - pos
+	if offset.Magnitude <= maxDist - 1 then
+		return
+	end
+
+	local flat = Vector3.new(offset.X, 0, offset.Z)
+	local dir = flat.Magnitude > 0.01 and flat.Unit or Vector3.new(0, 0, 1)
+	local standPos = pos + dir * math.min(3, maxDist * 0.5)
+	local feet = Vector3.new(standPos.X, hrp.Position.Y, standPos.Z)
+
+	char:PivotTo(CFrame.lookAt(feet, Vector3.new(pos.X, feet.Y, pos.Z)))
+	hrp.AssemblyLinearVelocity = Vector3.zero
+end
+
+-- Cetak info diagnosa ke console (F9) kalau tombol E tidak ketemu / tidak hilang
+local function debugDump(atm, prompt)
+	if not CONFIG.Debug then
+		return
+	end
+
+	local atmPos = atm:GetPivot().Position
+	print("[ATM Teleport][DEBUG] ATM:", atm:GetFullName(), "(" .. atm.ClassName .. ")")
+	for _, child in ipairs(atm:GetChildren()) do
+		print("   isi ATM:", child.Name, child.ClassName)
+	end
+
+	if prompt then
+		print(("   prompt dipakai: %s | Enabled=%s | HoldDuration=%s | MaxActivationDistance=%s"):format(
+			prompt:GetFullName(),
+			tostring(prompt.Enabled),
+			tostring(prompt.HoldDuration),
+			tostring(prompt.MaxActivationDistance)
+		))
+	end
+
+	print("   ProximityPrompt dalam radius 40 stud dari ATM:")
+	local found = false
+	for _, p in ipairs(prompts) do
+		local pos = getPromptPosition(p)
+		if pos and (pos - atmPos).Magnitude <= 40 then
+			found = true
+			print(("   - %s | jarak %.1f | Enabled=%s | ActionText=%q"):format(
+				p:GetFullName(),
+				(pos - atmPos).Magnitude,
+				tostring(p.Enabled),
+				p.ActionText
+			))
+		end
+	end
+	if not found then
+		print("   (tidak ada)")
+	end
+end
+
 -- Tekan E berulang sampai E-nya hilang (prompt dimatikan/dihapus, ATM cooldown, atau ATM hilang)
 local function interactUntilGone(atm)
-	local prompt = atm:FindFirstChildWhichIsA("ProximityPrompt", true)
+	local prompt = findPrompt(atm)
 	if not prompt then
-		notify("ATM tanpa tombol E, dilewati")
+		notify("Tombol E tidak ditemukan di ATM ini, dilewati")
+		debugDump(atm, nil)
 		return
 	end
 
@@ -335,17 +477,19 @@ local function interactUntilGone(atm)
 
 		if not atm:IsDescendantOf(workspace)
 			or not prompt:IsDescendantOf(workspace)
-			or isOnCooldown(atm)
+			or isOnCooldown(atm, prompt)
 		then
 			return -- E sudah hilang
 		end
 
+		ensureInRange(prompt)
 		pressPrompt(prompt)
 		task.wait(CONFIG.InteractInterval)
 	end
 
 	if autoEnabled then
 		notify("E belum hilang, lanjut ke ATM berikutnya")
+		debugDump(atm, prompt)
 	end
 end
 
