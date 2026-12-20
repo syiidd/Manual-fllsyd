@@ -473,17 +473,35 @@ do
 		end
 
 		local targetChar = targetPlr.Character
-		local targetRoot = targetChar and (targetChar:FindFirstChild("HumanoidRootPart") or targetChar:FindFirstChildWhichIsA("BasePart"))
+		local targetRoot = targetChar and (
+			targetChar:FindFirstChild("HumanoidRootPart")
+			or targetChar:FindFirstChild("Torso")
+			or targetChar:FindFirstChild("UpperTorso")
+			or targetChar:FindFirstChildWhichIsA("BasePart")
+		)
+
+		local destCFrame
+		if targetRoot then
+			destCFrame = targetRoot.CFrame * CFrame.new(0, 3, -4)
+		elseif targetChar then
+			local ok, pivot = pcall(function() return targetChar:GetPivot() end)
+			if ok and pivot then
+				destCFrame = pivot * CFrame.new(0, 3, -4)
+			end
+		end
+
 		local myChar = player.Character
 		local myHum = myChar and myChar:FindFirstChildOfClass("Humanoid")
 		local myTarget = getFlyTarget()
 
-		if not targetRoot or not myTarget then
+		if not destCFrame or not myTarget then
 			flashBtn("ERR", Color3.fromRGB(180, 60, 60))
 			return
 		end
 
-		local destCFrame = targetRoot.CFrame * CFrame.new(0, 3, -4)
+		pcall(function()
+			player:RequestStreamAroundAsync(destCFrame.Position)
+		end)
 
 		pcall(function()
 			myTarget.AssemblyLinearVelocity = Vector3.zero
