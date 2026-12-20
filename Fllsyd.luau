@@ -64,7 +64,7 @@ end
 
 local function stopFlying()
 	state.flying = false
-	UI.flyBtn.Text = "FLY: OFF  [F]"
+	UI.flyBtn.Text = "FLY: OFF"
 	UI.flyBtn.BackgroundColor3 = C.card
 	if conns.fly then conns.fly:Disconnect(); conns.fly = nil end
 	if bodyVelocity then bodyVelocity:Destroy(); bodyVelocity = nil end
@@ -76,7 +76,7 @@ local function startFlying()
 	if not target then return end
 
 	state.flying = true
-	UI.flyBtn.Text = "FLY: ON  [F]"
+	UI.flyBtn.Text = "FLY: ON"
 	UI.flyBtn.BackgroundColor3 = C.green
 
 	bodyVelocity = Instance.new("BodyVelocity")
@@ -182,11 +182,11 @@ end
 local function toggleNoclip()
 	state.noclipEnabled = not state.noclipEnabled
 	if state.noclipEnabled then
-		UI.noclipBtn.Text = "NOCLIP: ON  [N]"
+		UI.noclipBtn.Text = "NOCLIP: ON"
 		UI.noclipBtn.BackgroundColor3 = C.purple
 		startNoclip()
 	else
-		UI.noclipBtn.Text = "NOCLIP: OFF  [N]"
+		UI.noclipBtn.Text = "NOCLIP: OFF"
 		UI.noclipBtn.BackgroundColor3 = C.card
 		if conns.noclip then conns.noclip:Disconnect(); conns.noclip = nil end
 		setCollide(true)
@@ -222,7 +222,7 @@ local function toggleInvisible()
 	state.invisible = not state.invisible
 	setInvisible(state.invisible)
 	if UI.invisBtn then
-		UI.invisBtn.Text = state.invisible and "INVISIBLE: ON  [I]" or "INVISIBLE: OFF  [I]"
+		UI.invisBtn.Text = state.invisible and "INVISIBLE: ON" or "INVISIBLE: OFF"
 		UI.invisBtn.BackgroundColor3 = state.invisible and C.blueDark or C.card
 	end
 end
@@ -435,18 +435,7 @@ UI.tpBox.FocusLost:Connect(function(enterPressed)
 	if enterPressed then teleportToPlayer() end
 end)
 
--- === HOTKEY & RESPAWN ===
-UserInputService.InputBegan:Connect(function(input, gp)
-	if gp then return end
-	if input.KeyCode == Enum.KeyCode.F then
-		toggleFly()
-	elseif input.KeyCode == Enum.KeyCode.N then
-		toggleNoclip()
-	elseif input.KeyCode == Enum.KeyCode.I then
-		toggleInvisible()
-	end
-end)
-
+-- === RESPAWN ===
 player.CharacterAdded:Connect(function(char)
 	stopFlying()
 	stopFollow()
