@@ -591,12 +591,11 @@ do
 end
 
 UserInputService.InputBegan:Connect(function(input, gp)
-	if gp then return end
-	if input.KeyCode == Enum.KeyCode.F then
-		toggleFly()
-	elseif input.KeyCode == Enum.KeyCode.N then
-		toggleNoclip()
-	end
+    if gp then return end
+
+    if input.KeyCode == Enum.KeyCode.N then
+        toggleNoclip()
+    end
 end)
 
 player.CharacterAdded:Connect(function(char)
