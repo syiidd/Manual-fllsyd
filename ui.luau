@@ -113,8 +113,8 @@ end
 -- MAIN PANEL
 local mainFrame = Instance.new("Frame")
 mainFrame.Name = "MainPanel"
-mainFrame.Size = UDim2.fromOffset(560, 380)
-mainFrame.Position = UDim2.new(0.5, -280, 0.5, -190)
+mainFrame.Size = UDim2.fromOffset(560, 415)
+mainFrame.Position = UDim2.new(0.5, -280, 0.5, -207)
 mainFrame.BackgroundColor3 = C.bg
 mainFrame.BorderSizePixel = 0
 mainFrame.Active = true
@@ -148,7 +148,6 @@ local logo = label(
 	true,
 	Enum.TextXAlignment.Center
 )
-
 logo.Font = Enum.Font.GothamBlack
 
 label(
@@ -204,16 +203,14 @@ contentArea.Parent = mainFrame
 
 -- MINIMIZE
 local minimized = false
-
 minBtn.MouseButton1Click:Connect(function()
 	minimized = not minimized
 
 	mainFrame.Size = minimized
 		and UDim2.fromOffset(560, 58)
-		or UDim2.fromOffset(560, 380)
+		or UDim2.fromOffset(560, 415)
 
 	minBtn.Text = minimized and "+" or "−"
-
 	sidebar.Visible = not minimized
 	sideLine.Visible = not minimized
 	contentArea.Visible = not minimized
@@ -227,7 +224,6 @@ do
 	header.InputBegan:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.MouseButton1
 			or input.UserInputType == Enum.UserInputType.Touch then
-
 			dragging = true
 			dragStart = input.Position
 			startPos = mainFrame.Position
@@ -239,9 +235,7 @@ do
 			input.UserInputType == Enum.UserInputType.MouseMovement
 			or input.UserInputType == Enum.UserInputType.Touch
 		) then
-
 			local delta = input.Position - dragStart
-
 			mainFrame.Position = UDim2.new(
 				startPos.X.Scale,
 				startPos.X.Offset + delta.X,
@@ -254,7 +248,6 @@ do
 	UserInputService.InputEnded:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.MouseButton1
 			or input.UserInputType == Enum.UserInputType.Touch then
-
 			dragging = false
 		end
 	end)
@@ -265,7 +258,6 @@ local pages = {}
 local tabBtns = {}
 
 local function createTab(name, icon, yPos)
-
 	local btn = button(
 		sidebar,
 		UDim2.new(1, -18, 0, 40),
@@ -274,7 +266,6 @@ local function createTab(name, icon, yPos)
 		11,
 		C.sidebar
 	)
-
 	btn.TextXAlignment = Enum.TextXAlignment.Left
 
 	local padding = Instance.new("UIPadding")
@@ -291,18 +282,11 @@ local function createTab(name, icon, yPos)
 	pages[name] = page
 
 	btn.MouseButton1Click:Connect(function()
-
 		for key, pg in pairs(pages) do
-
 			local active = key == name
-
 			pg.Visible = active
-
-			tabBtns[key].BackgroundColor3 =
-				active and C.blueDark or C.sidebar
-
-			tabBtns[key].TextColor3 =
-				active and C.white or C.muted
+			tabBtns[key].BackgroundColor3 = active and C.blueDark or C.sidebar
+			tabBtns[key].TextColor3 = active and C.white or C.muted
 		end
 	end)
 
@@ -314,260 +298,65 @@ local vehPage = createTab("VEHICLE", "▣", 91)
 local plrPage = createTab("PLAYERS", "◎", 139)
 
 pages.MOVEMENT.Visible = true
-
 tabBtns.MOVEMENT.BackgroundColor3 = C.blueDark
 tabBtns.MOVEMENT.TextColor3 = C.white
 tabBtns.VEHICLE.TextColor3 = C.muted
 tabBtns.PLAYERS.TextColor3 = C.muted
 
 -- MOVEMENT PAGE
-label(
-	movPage,
-	UDim2.new(1, 0, 0, 20),
-	UDim2.fromOffset(0, 0),
-	"MOVEMENT SETTINGS",
-	13,
-	C.white,
-	true
-)
+label(movPage, UDim2.new(1, 0, 0, 20), UDim2.fromOffset(0, 0), "MOVEMENT SETTINGS", 13, C.white, true)
 
-local flyBtn = button(
-	movPage,
-	UDim2.new(0.485, 0, 0, 38),
-	UDim2.fromOffset(0, 30),
-	"FLY: OFF  [F]",
-	12,
-	C.card
-)
+local flyBtn = button(movPage, UDim2.new(0.485, 0, 0, 38), UDim2.fromOffset(0, 30), "FLY: OFF  [F]", 12, C.card)
+local noclipBtn = button(movPage, UDim2.new(0.485, 0, 0, 38), UDim2.new(0.515, 0, 0, 30), "NOCLIP: OFF  [N]", 12, C.card)
 
-local noclipBtn = button(
-	movPage,
-	UDim2.new(0.485, 0, 0, 38),
-	UDim2.new(0.515, 0, 0, 30),
-	"NOCLIP: OFF  [N]",
-	12,
-	C.card
-)
+label(movPage, UDim2.new(1, 0, 0, 18), UDim2.fromOffset(0, 73), "Fly controls: W A S D  •  E to rise  •  Q to descend", 10, C.muted)
+label(movPage, UDim2.new(1, 0, 0, 18), UDim2.fromOffset(0, 102), "FLY SPEED", 11, C.white, true)
 
-label(
-	movPage,
-	UDim2.new(1, 0, 0, 18),
-	UDim2.fromOffset(0, 73),
-	"Fly controls: W A S D  •  E to rise  •  Q to descend",
-	10,
-	C.muted
-)
-
-label(
-	movPage,
-	UDim2.new(1, 0, 0, 18),
-	UDim2.fromOffset(0, 105),
-	"FLY SPEED",
-	11,
-	C.white,
-	true
-)
-
-local flyMinus = button(
-	movPage,
-	UDim2.fromOffset(42, 32),
-	UDim2.fromOffset(0, 127),
-	"−",
-	17,
-	C.card
-)
-
-local flyBox = textBox(
-	movPage,
-	UDim2.new(1, -100, 0, 32),
-	UDim2.fromOffset(50, 127),
-	"60"
-)
-
+local flyMinus = button(movPage, UDim2.fromOffset(42, 32), UDim2.fromOffset(0, 124), "−", 17, C.card)
+local flyBox = textBox(movPage, UDim2.new(1, -100, 0, 32), UDim2.fromOffset(50, 124), "60")
 flyBox.TextXAlignment = Enum.TextXAlignment.Center
+local flyPlus = button(movPage, UDim2.fromOffset(42, 32), UDim2.new(1, -42, 0, 124), "+", 17, C.card)
 
-local flyPlus = button(
-	movPage,
-	UDim2.fromOffset(42, 32),
-	UDim2.new(1, -42, 0, 127),
-	"+",
-	17,
-	C.card
-)
+divider(movPage, 168)
 
-divider(movPage, 171)
+local speedBtn = button(movPage, UDim2.new(0.485, 0, 0, 36), UDim2.fromOffset(0, 180), "WALKSPEED: OFF", 12, C.card)
+local invisBtn = button(movPage, UDim2.new(0.485, 0, 0, 36), UDim2.new(0.515, 0, 0, 180), "INVISIBLE: OFF  [I]", 12, C.card)
 
-local speedBtn = button(
-	movPage,
-	UDim2.new(1, 0, 0, 36),
-	UDim2.fromOffset(0, 184),
-	"WALKSPEED: OFF",
-	12,
-	C.card
-)
+label(movPage, UDim2.new(1, 0, 0, 18), UDim2.fromOffset(0, 226), "WALK SPEED", 11, C.white, true)
 
-label(
-	movPage,
-	UDim2.new(1, 0, 0, 18),
-	UDim2.fromOffset(0, 229),
-	"WALK SPEED",
-	11,
-	C.white,
-	true
-)
-
-local walkMinus = button(
-	movPage,
-	UDim2.fromOffset(42, 32),
-	UDim2.fromOffset(0, 251),
-	"−",
-	17,
-	C.card
-)
-
-local walkBox = textBox(
-	movPage,
-	UDim2.new(1, -100, 0, 32),
-	UDim2.fromOffset(50, 251),
-	"32"
-)
-
+local walkMinus = button(movPage, UDim2.fromOffset(42, 32), UDim2.fromOffset(0, 248), "−", 17, C.card)
+local walkBox = textBox(movPage, UDim2.new(1, -100, 0, 32), UDim2.fromOffset(50, 248), "32")
 walkBox.TextXAlignment = Enum.TextXAlignment.Center
+local walkPlus = button(movPage, UDim2.fromOffset(42, 32), UDim2.new(1, -42, 0, 248), "+", 17, C.card)
 
-local walkPlus = button(
-	movPage,
-	UDim2.fromOffset(42, 32),
-	UDim2.new(1, -42, 0, 251),
-	"+",
-	17,
-	C.card
-)
+label(movPage, UDim2.new(1, 0, 0, 18), UDim2.fromOffset(0, 290), "Invisible (client-side): hanya terlihat hilang di layar kamu.", 10, C.muted)
 
 -- VEHICLE PAGE
-label(
-	vehPage,
-	UDim2.new(1, 0, 0, 20),
-	UDim2.fromOffset(0, 0),
-	"VEHICLE SETTINGS",
-	13,
-	C.white,
-	true
-)
+label(vehPage, UDim2.new(1, 0, 0, 20), UDim2.fromOffset(0, 0), "VEHICLE SETTINGS", 13, C.white, true)
 
-local vehBtn = button(
-	vehPage,
-	UDim2.new(1, 0, 0, 38),
-	UDim2.fromOffset(0, 34),
-	"VEHICLE SPEED: OFF",
-	12,
-	C.card
-)
+local vehBtn = button(vehPage, UDim2.new(1, 0, 0, 38), UDim2.fromOffset(0, 34), "VEHICLE SPEED: OFF", 12, C.card)
+label(vehPage, UDim2.new(1, 0, 0, 18), UDim2.fromOffset(0, 91), "MAX VEHICLE SPEED", 11, C.white, true)
 
-label(
-	vehPage,
-	UDim2.new(1, 0, 0, 18),
-	UDim2.fromOffset(0, 91),
-	"MAX VEHICLE SPEED",
-	11,
-	C.white,
-	true
-)
-
-local vehMinus = button(
-	vehPage,
-	UDim2.fromOffset(42, 34),
-	UDim2.fromOffset(0, 115),
-	"−",
-	17,
-	C.card
-)
-
-local vehBox = textBox(
-	vehPage,
-	UDim2.new(1, -100, 0, 34),
-	UDim2.fromOffset(50, 115),
-	"100"
-)
-
+local vehMinus = button(vehPage, UDim2.fromOffset(42, 34), UDim2.fromOffset(0, 115), "−", 17, C.card)
+local vehBox = textBox(vehPage, UDim2.new(1, -100, 0, 34), UDim2.fromOffset(50, 115), "100")
 vehBox.TextXAlignment = Enum.TextXAlignment.Center
-
-local vehPlus = button(
-	vehPage,
-	UDim2.fromOffset(42, 34),
-	UDim2.new(1, -42, 0, 115),
-	"+",
-	17,
-	C.card
-)
+local vehPlus = button(vehPage, UDim2.fromOffset(42, 34), UDim2.new(1, -42, 0, 115), "+", 17, C.card)
 
 divider(vehPage, 169)
 
-label(
-	vehPage,
-	UDim2.new(1, 0, 0, 48),
-	UDim2.fromOffset(0, 184),
-	"Acceleration is smoothed automatically.\nUse W / Up to accelerate and S / Down to brake.",
-	11,
-	C.muted
-)
+label(vehPage, UDim2.new(1, 0, 0, 48), UDim2.fromOffset(0, 184), "Acceleration is smoothed automatically.\nUse W / Up to accelerate and S / Down to brake.", 11, C.muted)
 
 -- PLAYERS PAGE
-label(
-	plrPage,
-	UDim2.new(1, 0, 0, 20),
-	UDim2.fromOffset(0, 0),
-	"PLAYER TOOLS",
-	13,
-	C.white,
-	true
-)
+label(plrPage, UDim2.new(1, 0, 0, 20), UDim2.fromOffset(0, 0), "PLAYER TOOLS", 13, C.white, true)
+label(plrPage, UDim2.new(1, 0, 0, 18), UDim2.fromOffset(0, 36), "USERNAME OR DISPLAY NAME", 10, C.muted, true)
 
-label(
-	plrPage,
-	UDim2.new(1, 0, 0, 18),
-	UDim2.fromOffset(0, 36),
-	"USERNAME OR DISPLAY NAME",
-	10,
-	C.muted,
-	true
-)
-
-local tpBox = textBox(
-	plrPage,
-	UDim2.new(1, 0, 0, 36),
-	UDim2.fromOffset(0, 59),
-	"",
-	"Enter player name..."
-)
-
-local tpBtn = button(
-	plrPage,
-	UDim2.new(0.485, 0, 0, 38),
-	UDim2.fromOffset(0, 112),
-	"TELEPORT",
-	12,
-	C.blueDark
-)
-
-local followBtn = button(
-	plrPage,
-	UDim2.new(0.485, 0, 0, 38),
-	UDim2.new(0.515, 0, 0, 112),
-	"FOLLOW: OFF",
-	12,
-	C.card
-)
+local tpBox = textBox(plrPage, UDim2.new(1, 0, 0, 36), UDim2.fromOffset(0, 59), "", "Enter player name...")
+local tpBtn = button(plrPage, UDim2.new(0.485, 0, 0, 38), UDim2.fromOffset(0, 112), "TELEPORT", 12, C.blueDark)
+local followBtn = button(plrPage, UDim2.new(0.485, 0, 0, 38), UDim2.new(0.515, 0, 0, 112), "FOLLOW: OFF", 12, C.card)
 
 divider(plrPage, 168)
 
-label(
-	plrPage,
-	UDim2.new(1, 0, 0, 44),
-	UDim2.fromOffset(0, 184),
-	"Enter part of a username or display name.\nFollow keeps your character near the selected player.",
-	10,
-	C.muted
-)
+label(plrPage, UDim2.new(1, 0, 0, 44), UDim2.fromOffset(0, 184), "Enter part of a username or display name.\nFollow keeps your character near the selected player.", 10, C.muted)
 
 -- RETURN UI COMPONENTS
 return {
@@ -584,6 +373,7 @@ return {
 	walkPlus = walkPlus,
 
 	noclipBtn = noclipBtn,
+	invisBtn = invisBtn,
 
 	vehBtn = vehBtn,
 	vehMinus = vehMinus,
